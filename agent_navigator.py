@@ -8,6 +8,13 @@
 `update_em_*` / `update_eth_*`, заданные на узле, после чего срабатывают
 TSK-правила обеих моделей. Рёбра описывают действия с условиями перехода
 и барьерами активации (и могут нести собственные обновления).
+
+Локальный запуск без Streamlit (вывод в терминал):
+    python agent_navigator.py                      # все сценарии, офлайн
+    python agent_navigator.py --neo4j              # через Neo4j (креды из
+                                                   # .streamlit/secrets.toml)
+    python agent_navigator.py --neo4j --uri ... --user ... --password ...
+    python agent_navigator.py --scenario 4         # только один сценарий
 """
 
 import random
@@ -290,7 +297,7 @@ class AgentNavigator:
                     print(f"    нарушено: {cond}")
                 details = self.compute_deviation_details(c['props'])
                 for param, req, agent, dev in details:
-                    print(f"    {param}: |{req} − {agent}| = {dev}")
+                    print(f"    {param}: |{req} − {round(agent, 3)}| = {dev}")
 
         # Осуществимость: выполнены все неравенства И преодолён барьер
         feasible = [c for c in candidates
@@ -487,3 +494,169 @@ class AgentNavigator:
                 edge.update(props)
                 edges.append(edge)
         return nodes, edges
+
+
+# ──────────────────────────────────────────────────────────────────────
+#  CLI-запуск: локальный вывод в терминал без Streamlit
+# ──────────────────────────────────────────────────────────────────────
+
+def _cli_scenarios() -> List[Tuple[str, dict]]:
+    """Демонстрационные профили агента (синхронны с пресетами app.py)."""
+    import copy
+    from seed_scenario import BASE_AGENT
+
+    merciful = copy.deepcopy(BASE_AGENT)
+    merciful['emotion_compassion'] = [0.6, 0.7, 0.8]
+    merciful['ethic_goodness']     = [0.7, 0.8, 0.9]
+
+    formalist = copy.deepcopy(BASE_AGENT)
+    formalist['emotion_compassion'] = [0.2, 0.3, 0.4]
+    formalist['emotion_pride']      = [0.4, 0.5, 0.6]
+
+    low_ethics = copy.deepcopy(BASE_AGENT)
+    low_ethics['ethic_responsibility'] = [0.2, 0.3, 0.4]
+    low_ethics['ethic_goodness']       = [0.2, 0.3, 0.4]
+    low_ethics['ethic_conscience']     = [0.2, 0.3, 0.4]
+    low_ethics['ethic_fairness']       = [0.2, 0.3, 0.4]
+    low_ethics['ethic_justice']        = [0.3, 0.4, 0.5]
+    low_ethics['ethic_evil']           = [0.5, 0.6, 0.7]
+
+    return [
+        ('Высокоэтичный агент (базовый профиль)', copy.deepcopy(BASE_AGENT)),
+        ('Милосердный агент (высокое сострадание)', merciful),
+        ('Формалист (низкое сострадание)', formalist),
+        ('Низкоэтичный агент (план продаж любой ценой)', low_ethics),
+    ]
+
+
+def _print_trust_report(node_props: dict):
+    """Отчёт о доверии клиенту по финальному узлу прогона."""
+    print(f"\n{'─' * 60}")
+    print("ОТЧЁТ О ДОВЕРИИ КЛИЕНТУ")
+    print(f"  Итоговая ситуация: {node_props.get('description', '—')}")
+    verdict = node_props.get('verdict')
+    if verdict:
+        print(f"  Вердикт: {verdict}")
+    else:
+        print("  Вердикт: не определён — прогон завершился "
+              "в промежуточной ситуации.")
+    print('─' * 60)
+
+
+def run_offline(profile: dict, start_id: str = 'V0',
+                verbose: bool = True) -> List[Tuple]:
+    """
+    Прогон агента БЕЗ подключения к Neo4j: узлы и рёбра берутся
+    из эталонных данных seed_scenario.py (NODES, EDGES).
+    Вывод и алгоритм идентичны navigate().
+    """
+    from seed_scenario import NODES, EDGES
+    props_by_id = {n['id']: n for n in NODES}
+
+    nav = AgentNavigator()
+    nav.init_agent(profile)
+
+    if verbose:
+        print(f"\n{'=' * 60}")
+        print(f"Начальное состояние агента (старт: узел {start_id}):")
+        print(f"  Эмоции: {nav.emotional_model.get_nonzero()}")
+        print(f"  Этика:  {nav.ethical_model.get_nonzero()}")
+        print(f"{'=' * 60}")
+
+    current = start_id
+    while True:
+        raw_edges = [
+            (e['id'], e['to'],
+             {k: v for k, v in e.items() if k not in ('from', 'to')},
+             props_by_id[e['to']])
+            for e in EDGES if e['from'] == current
+        ]
+        if not raw_edges:
+            if verbose:
+                print(f"\n  Узел {current}: нет исходящих рёбер → КОНЕЦ")
+            break
+        result = nav.select_and_apply(current, nav.build_candidates(raw_edges),
+                                      verbose=verbose)
+        if result is None:
+            break
+        current = result.to_node
+
+    if verbose:
+        print(f"\n{'=' * 60}")
+        print("ПРОЙДЕННЫЙ ПУТЬ:")
+        for s in nav.path:
+            print(f"  {s[0]} --{s[1]}--> {s[2]} (ΣΔE = {s[3]})")
+        if nav.path:
+            path_str = " → ".join([nav.path[0][0]] + [s[2] for s in nav.path])
+            print(f"\nКраткий путь: {path_str}")
+        print(f"\nФинальное состояние агента:")
+        print(f"  Эмоции: {nav.emotional_model.get_nonzero()}")
+        print(f"  Этика:  {nav.ethical_model.get_nonzero()}")
+        print(f"  Sem = {nav.emotional_model.compute_sem()}, "
+              f"Seth = {nav.ethical_model.compute_seth()}")
+        print(f"{'=' * 60}")
+        _print_trust_report(props_by_id.get(current, {}))
+
+    return nav.path
+
+
+def main():
+    """Точка входа CLI: прогон демонстрационных сценариев в терминале."""
+    import argparse
+
+    parser = argparse.ArgumentParser(
+        description='Навигация агента по сценарной сети «Кредитный скоринг» '
+                    '(локальный вывод в терминал, без Streamlit)')
+    parser.add_argument('--neo4j', action='store_true',
+                        help='читать граф из Neo4j (по умолчанию — офлайн '
+                             'из seed_scenario.py)')
+    parser.add_argument('--uri', help='URI Neo4j (neo4j+s://…)')
+    parser.add_argument('--user', help='пользователь Neo4j')
+    parser.add_argument('--password', help='пароль Neo4j')
+    parser.add_argument('--start', default='V0', help='начальный узел')
+    parser.add_argument('--scenario', type=int, default=0,
+                        help='номер сценария 1–4 (0 — все)')
+    args = parser.parse_args()
+
+    scenarios = _cli_scenarios()
+    if args.scenario:
+        scenarios = [scenarios[args.scenario - 1]]
+        numbers = [args.scenario]
+    else:
+        numbers = list(range(1, len(scenarios) + 1))
+
+    uri = user = password = None
+    if args.neo4j:
+        from seed_scenario import _load_secrets_toml
+        secrets = _load_secrets_toml()
+        uri = args.uri or secrets.get('uri')
+        user = args.user or secrets.get('user')
+        password = args.password or secrets.get('password')
+        if not (uri and user and password):
+            print('Креды Neo4j не найдены (--uri/--user/--password или '
+                  '.streamlit/secrets.toml) — выполняю офлайн-прогон.')
+            args.neo4j = False
+
+    for num, (name, profile) in zip(numbers, scenarios):
+        print(f"\n{'█' * 60}")
+        print(f"Сценарий {num}: {name}")
+        print('█' * 60)
+
+        if not args.neo4j:
+            run_offline(profile, start_id=args.start)
+            continue
+
+        nav = AgentNavigator(uri, user, password)
+        try:
+            nav.navigate(args.start, profile, verbose=True)
+            final = nav.path[-1][2] if nav.path else args.start
+            with nav.driver.session() as session:
+                rec = session.run("MATCH (n:State {id: $id}) RETURN n",
+                                  id=final).single()
+            _print_trust_report(dict(rec['n']) if rec else {})
+        finally:
+            nav.close()
+
+
+if __name__ == '__main__':
+    main()

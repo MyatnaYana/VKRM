@@ -11,6 +11,11 @@
 #
 # Запуск приложения:
 #   streamlit run app.py
+# 
+# python agent_navigator.py                 # все 4 сценария, офлайн (без Neo4j)
+# python agent_navigator.py --scenario 4    # только низкоэтичный агент
+# python agent_navigator.py --scenario 1 --neo4j --uri "neo4j+s://67842419.databases.neo4j.io" --user "67842419" --password "1bH9PGphIXQXqVNAkFTFEFkwXffBcK3ypTqQHAikcYU"         # граф из Neo4j (креды из secrets.toml или --uri/--user/--password)
+# python agent_navigator.py --start V1      # старт из другого узла
 
 neo4j==6.0.2
 streamlit>=1.50.0

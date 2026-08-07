@@ -110,6 +110,8 @@ streamlit run app.py
 
 `fetch_graph_topology() -> (nodes, edges)` — читает все узлы и рёбра графа для внешней визуализации (используется `app.py`).
 
+**CLI-запуск без Streamlit** (вывод в терминал): `python agent_navigator.py` — прогон четырёх демонстрационных профилей (`_cli_scenarios`) офлайн на данных `seed_scenario.py`; флаг `--neo4j` читает граф из БД (креды из аргументов или `.streamlit/secrets.toml`); `--scenario N` — один сценарий; `--start` — начальный узел. Функция `run_offline(profile, start_id)` выполняет прогон без подключения к Neo4j; по завершении печатается отчёт о доверии (`_print_trust_report` — description/verdict финального узла). Импорты из `seed_scenario` выполняются только внутри CLI-функций, чтобы ядро модуля не зависело от данных сценария.
+
 `compute_deviation_details(edge_props)` возвращает покомпонентную разбивку для логов и `StepResult.deviation_details`.
 
 **Публичный dataclass `StepResult`** содержит: `from_node`, `to_node`, `edge_id`, `total_dev`, `em_dev`, `eth_dev`, `candidates`, `tied`, `chosen`, `deviation_details`, `em_deltas`, `eth_deltas`, `em_activations`, `eth_activations`, а также `admissible` (рёбра, прошедшие проверку условий), `mode`, `sem`, `seth`.
