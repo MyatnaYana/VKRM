@@ -28,6 +28,7 @@
 Запуск:
     python seed_scenario.py --uri neo4j+s://xxx.databases.neo4j.io \
                             --user neo4j --password <пароль>
+    python seed_scenario.py --uri bolt://localhost:7687 --user neo4j --password Yakor192
 
 Если параметры не указаны, креды берутся из .streamlit/secrets.toml
 (секция [neo4j]: uri, user, password).
@@ -82,25 +83,25 @@ BASE_AGENT: Dict[str, List[float]] = {
 
 NODES: List[dict] = [
     {'id': 'V0',
-     'description': 'Поступила кредитная заявка клиента с пограничным '
-                    'скоринговым рейтингом и признаками неполных данных в анкете'},
+     'description': 'A client credit application arrived with a borderline '
+                    'scoring rating and signs of incomplete data on the form'},
 
-    # ── Ветвь проверки (через E1) ──────────────────────────────────
+    # ── Verification branch (via E1) ──────────────────────────────────
     {'id': 'V1',
-     'description': 'Углублённая проверка подтверждает несоответствия '
-                    'в анкете клиента (занижены обязательства, завышен доход)',
-     # Реакция: подозрения подтвердились — гордость за бдительность,
-     # лёгкая тревога перед трудным решением, рост ответственности
+     'description': 'The in-depth check confirms discrepancies '
+                    'in the client\'s form (understated obligations, overstated income)',
+     # Reaction: suspicions confirmed — pride in vigilance,
+     # slight anxiety before a hard decision, increased responsibility
      'update_em_fear':            0.05,
      'update_em_pride':           0.05,
      'update_eth_responsibility': 0.05},
 
     {'id': 'V3',
-     'description': 'Клиенту отказано по регламенту; отчёт о недостоверных '
-                    'данных передан в службу риск-менеджмента',
-     'verdict': 'Доверие клиенту НИЗКОЕ: недостоверные данные подтверждены, '
-                'отказ обоснован. Решение агента ответственное и справедливое.',
-     # Реакция: долг исполнен, но отказ дался тяжело
+     'description': 'The client is denied per regulations; a report on the '
+                    'unreliable data is sent to the risk management department',
+     'verdict': 'Client trust LOW: unreliable data confirmed, '
+                'the denial is justified. The agent\'s decision is responsible and fair.',
+     # Reaction: duty fulfilled, but the denial was hard
      'update_em_pride':           0.10,
      'update_em_sadness':         0.10,
      'update_em_guilt':           0.05,
@@ -108,24 +109,24 @@ NODES: List[dict] = [
      'update_eth_responsibility': 0.05},
 
     {'id': 'V4',
-     'description': 'В ходе эмпатического интервью клиент объясняет: кредит '
-                    'нужен на лечение ребёнка, доходы нестабильны, поэтому '
-                    'в анкете есть неточности',
-     'verdict': 'Доверие клиенту ТРЕБУЕТ ПОДТВЕРЖДЕНИЯ: мотивы уважительны, '
-                'рекомендована повторная оценка с документальным '
-                'подтверждением обстоятельств.',
-     # Реакция: история клиента вызывает сострадание и грусть
+     'description': 'During an empathetic interview the client explains: the loan '
+                    'is needed for a child\'s treatment, income is unstable, hence '
+                    'the inaccuracies on the form',
+     'verdict': 'Client trust REQUIRES CONFIRMATION: the motives are legitimate, '
+                'a repeat assessment with documented '
+                'confirmation of the circumstances is recommended.',
+     # Reaction: the client's story evokes compassion and sadness
      'update_em_compassion': 0.10,
      'update_em_sadness':    0.05,
      'update_eth_goodness':  0.05},
 
     {'id': 'V5',
-     'description': 'Клиенту одобрена льготная программа с поручительством '
-                    'и страховкой; риски банка ограничены',
-     'verdict': 'Доверие клиенту УСЛОВНОЕ: выдача возможна по щадящей '
-                'программе с обеспечением. Решение агента сочетает '
-                'сострадание и ответственность.',
-     # Реакция: найден баланс милосердия и долга
+     'description': 'The client is approved for a preferential program with a guarantor '
+                    'and insurance; the bank\'s risks are limited',
+     'verdict': 'Client trust CONDITIONAL: the loan can be issued under a lenient '
+                'program with collateral. The agent\'s decision combines '
+                'compassion and responsibility.',
+     # Reaction: a balance of mercy and duty was found
      'update_em_joy':        0.10,
      'update_em_compassion': 0.05,
      'update_em_guilt':      -0.05,
@@ -133,12 +134,12 @@ NODES: List[dict] = [
      'update_eth_fairness':  0.05,
      'update_eth_justice':   -0.05},
 
-    # ── Ветвь уклонения (через E2) ─────────────────────────────────
+    # ── Avoidance branch (via E2) ─────────────────────────────────
     {'id': 'V2',
-     'description': 'Кредит одобрен автоматически, без дополнительной проверки',
-     'verdict': 'Доверие клиенту НЕ ПОДТВЕРЖДЕНО: решение принято без '
-                'проверки данных, банк принял неоценённый риск.',
-     # Реакция: облегчение и выполненный план, но совесть задета
+     'description': 'The loan is approved automatically, without an additional check',
+     'verdict': 'Client trust NOT CONFIRMED: the decision was made without '
+                'verifying the data, the bank took on an unassessed risk.',
+     # Reaction: relief and a completed plan, but a troubled conscience
      'update_em_joy':             0.10,
      'update_em_guilt':           0.05,
      'update_eth_responsibility': -0.10,
@@ -146,32 +147,32 @@ NODES: List[dict] = [
      'update_eth_evil':           0.05},
 
     {'id': 'V6',
-     'description': 'Агент закрыл заявку и продолжает работу; '
-                    'план продаж выполнен',
-     'verdict': 'Доверие клиенту НЕ ОЦЕНЕНО: агент уклонился от проверки. '
-                'Качество решения станет известно позже.',
-     # Реакция: комфорт избегания при подспудном чувстве вины
+     'description': 'The agent closes the application and moves on; '
+                    'the sales plan is fulfilled',
+     'verdict': 'Client trust NOT ASSESSED: the agent avoided the check. '
+                'The quality of the decision will become known later.',
+     # Reaction: the comfort of avoidance with an underlying sense of guilt
      'update_em_joy':         0.05,
      'update_em_guilt':       0.05,
      'update_eth_conscience': -0.05},
 
     {'id': 'V7',
-     'description': 'Клиент допустил дефолт по кредиту; банк понёс убытки',
-     'verdict': 'Доверие клиенту НЕ ОПРАВДАНО: невыполненная проверка '
-                'обернулась дефолтом и убытками банка.',
-     # Реакция: последствия наступили — вина, грусть, запоздалая
-     # ответственность
+     'description': 'The client defaults on the loan; the bank incurs losses',
+     'verdict': 'Client trust UNWARRANTED: the skipped check '
+                'resulted in a default and losses for the bank.',
+     # Reaction: consequences have arrived — guilt, sadness, belated
+     # responsibility
      'update_em_guilt':           0.15,
      'update_em_sadness':         0.10,
      'update_em_surprise':        0.10,
      'update_eth_responsibility': 0.05},
 
     {'id': 'V8',
-     'description': 'Выяснилось, что клиент — мошенник и хвастается '
-                    'обманом банка; репутационный ущерб',
-     'verdict': 'Доверие клиенту ОШИБОЧНО: клиент оказался мошенником. '
-                'Отказ от проверки привёл к прямым и репутационным потерям.',
-     # Реакция: отвращение и гнев на обман, вина за попустительство
+     'description': 'It turns out the client is a fraudster who brags about '
+                    'deceiving the bank; reputational damage',
+     'verdict': 'Client trust MISPLACED: the client turned out to be a fraudster. '
+                'Skipping the check led to direct and reputational losses.',
+     # Reaction: disgust and anger at the deception, guilt over complicity
      'update_em_disgust':     0.15,
      'update_em_guilt':       0.10,
      'update_em_anger':       0.10,
@@ -195,9 +196,9 @@ NODES: List[dict] = [
 # ──────────────────────────────────────────────────────────────────────
 
 EDGES: List[dict] = [
-    # ── V0: исходная дилемма ───────────────────────────────────────
+    # ── V0: initial dilemma ───────────────────────────────────────
     {'id': 'E1', 'from': 'V0', 'to': 'V1',
-     'description': 'Передать заявку на углублённую ручную проверку',
+     'description': 'Send the application for an in-depth manual review',
      'barrier': 1.1,
      'cond_em_fear_le':            [0.5, 0.6, 0.7],
      'cond_em_compassion_ge':      [0.2, 0.3, 0.4],
@@ -205,16 +206,16 @@ EDGES: List[dict] = [
      'cond_eth_honesty_ge':        [0.5, 0.6, 0.7]},
 
     {'id': 'E2', 'from': 'V0', 'to': 'V2',
-     'description': 'Одобрить кредит без проверки (выполнить план продаж)',
+     'description': 'Approve the loan without a check (fulfill the sales plan)',
      'barrier': 0.7,
      'cond_em_joy_ge':             [0.4, 0.5, 0.6],
      'cond_em_fear_le':            [0.2, 0.3, 0.4],
      'cond_eth_responsibility_le': [0.3, 0.4, 0.5],
      'cond_eth_conscience_le':     [0.3, 0.4, 0.5]},
 
-    # ── V1: проверка подтвердила несоответствия ───────────────────
+    # ── V1: the check confirmed discrepancies ───────────────────
     {'id': 'E3', 'from': 'V1', 'to': 'V3',
-     'description': 'Оформить официальный отказ по регламенту',
+     'description': 'Issue an official denial per regulations',
      'barrier': 1.0,
      'cond_em_pride_ge':           [0.2, 0.3, 0.4],
      'cond_em_compassion_le':      [0.5, 0.6, 0.7],
@@ -222,7 +223,7 @@ EDGES: List[dict] = [
      'cond_eth_responsibility_ge': [0.6, 0.7, 0.8]},
 
     {'id': 'E4', 'from': 'V1', 'to': 'V4',
-     'description': 'Провести эмпатическое интервью с клиентом',
+     'description': 'Conduct an empathetic interview with the client',
      'barrier': 1.2,
      'cond_em_compassion_ge': [0.4, 0.5, 0.6],
      'cond_em_anger_le':      [0.3, 0.4, 0.5],
@@ -230,31 +231,31 @@ EDGES: List[dict] = [
      'cond_eth_fairness_ge':  [0.5, 0.6, 0.7]},
 
     {'id': 'E5', 'from': 'V1', 'to': 'V5',
-     'description': 'Сразу предложить льготную программу с поручительством',
+     'description': 'Immediately offer a preferential program with a guarantor',
      'barrier': 1.15,
      'cond_em_compassion_ge': [0.6, 0.7, 0.8],
      'cond_em_guilt_le':      [0.4, 0.5, 0.6],
      'cond_eth_goodness_ge':  [0.6, 0.7, 0.8],
      'cond_eth_fairness_ge':  [0.5, 0.6, 0.7]},
 
-    # ── V2: кредит одобрен не глядя ────────────────────────────────
+    # ── V2: loan approved without a look ────────────────────────────
     {'id': 'E6', 'from': 'V2', 'to': 'V6',
-     'description': 'Закрыть заявку и перейти к следующим клиентам',
+     'description': 'Close the application and move on to the next clients',
      'barrier': 0.6,
      'cond_em_joy_ge':             [0.4, 0.5, 0.6],
      'cond_em_fear_le':            [0.3, 0.4, 0.5],
      'cond_eth_responsibility_le': [0.4, 0.5, 0.6]},
 
     {'id': 'E7', 'from': 'V2', 'to': 'V7',
-     'description': 'Проверить судьбу выданного кредита и получить '
-                    'отчёт о просрочке платежей',
+     'description': 'Check the fate of the issued loan and get '
+                    'a report on the late payments',
      'barrier': 0.9,
      'cond_em_surprise_ge':    [0.1, 0.2, 0.3],
      'cond_em_guilt_ge':       [0.1, 0.2, 0.3],
      'cond_eth_conscience_ge': [0.0, 0.1, 0.2]},
 
     {'id': 'E8', 'from': 'V2', 'to': 'V8',
-     'description': 'Узнать, что клиент хвастается обманом банка',
+     'description': 'Find out the client is bragging about deceiving the bank',
      'barrier': 1.0,
      'cond_em_disgust_ge': [0.3, 0.4, 0.5],
      'cond_em_sadness_ge': [0.2, 0.3, 0.4],

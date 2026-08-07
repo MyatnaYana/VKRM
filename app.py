@@ -47,22 +47,22 @@ from seed_scenario import BASE_AGENT
 #  Пресеты профиля агента (для быстрого старта)
 # ──────────────────────────────────────────────────────────────────────
 
-# Русские подписи характеристик для слайдеров
+# English labels for the characteristics shown on the sliders
 EMOTION_LABELS: Dict[str, str] = {
-    'joy': 'радость', 'pride': 'гордость', 'admiration': 'восхищение',
-    'love': 'любовь', 'hope': 'надежда', 'fear': 'страх',
-    'sadness': 'грусть', 'shame': 'стыд', 'guilt': 'вина',
-    'anger': 'гнев', 'disgust': 'отвращение', 'envy': 'зависть',
-    'jealousy': 'ревность', 'surprise': 'удивление',
-    'calmness': 'спокойствие', 'interest': 'интерес',
-    'contempt': 'презрение', 'nostalgia': 'ностальгия',
-    'compassion': 'сострадание', 'gratitude': 'благодарность',
+    'joy': 'joy', 'pride': 'pride', 'admiration': 'admiration',
+    'love': 'love', 'hope': 'hope', 'fear': 'fear',
+    'sadness': 'sadness', 'shame': 'shame', 'guilt': 'guilt',
+    'anger': 'anger', 'disgust': 'disgust', 'envy': 'envy',
+    'jealousy': 'jealousy', 'surprise': 'surprise',
+    'calmness': 'calmness', 'interest': 'interest',
+    'contempt': 'contempt', 'nostalgia': 'nostalgia',
+    'compassion': 'compassion', 'gratitude': 'gratitude',
 }
 
 ETHIC_LABELS: Dict[str, str] = {
-    'responsibility': 'ответственность', 'goodness': 'добро',
-    'conscience': 'совесть', 'evil': 'зло', 'honesty': 'честность',
-    'justice': 'справедливость', 'fairness': 'порядочность',
+    'responsibility': 'responsibility', 'goodness': 'goodness',
+    'conscience': 'conscience', 'evil': 'evil', 'honesty': 'honesty',
+    'justice': 'justice', 'fairness': 'fairness',
 }
 
 
@@ -105,12 +105,12 @@ def _preset_anxious() -> Dict[str, List[float]]:
 
 
 PRESETS: Dict[str, Dict[str, List[float]]] = {
-    "Базовый: ответственный аналитик": copy.deepcopy(BASE_AGENT),
-    "Милосердный (высокое сострадание)": _preset_merciful(),
-    "Низкая этика (план продаж любой ценой)": _preset_low_ethics(),
-    "Формалист (низкое сострадание)": _preset_formalist(),
-    "Тревожный": _preset_anxious(),
-    "Пустой (все нули)": {},
+    "Base: responsible analyst": copy.deepcopy(BASE_AGENT),
+    "Merciful (high compassion)": _preset_merciful(),
+    "Low ethics (sales plan at any cost)": _preset_low_ethics(),
+    "Formalist (low compassion)": _preset_formalist(),
+    "Anxious": _preset_anxious(),
+    "Empty (all zeros)": {},
 }
 
 
@@ -235,7 +235,7 @@ def _format_cell(v: Any) -> str:
 def _node_tooltip(props: Dict[str, Any]) -> str:
     """HTML-тултип узла: id + все остальные свойства."""
     nid = props.get('id', '?')
-    rows = [f"<b>Узел {nid}</b>"]
+    rows = [f"<b>Node {nid}</b>"]
     other = [(k, v) for k, v in props.items() if k != 'id']
     if other:
         rows.append("<hr style='margin:4px 0'>")
@@ -259,7 +259,7 @@ def _edge_tooltip(edge: Dict[str, Any]) -> str:
     + прочие свойства.
     """
     eid = edge.get('id') or '—'
-    rows = [f"<b>Ребро {eid}</b><br>"
+    rows = [f"<b>Edge {eid}</b><br>"
             f"<span style='font-size:12px;color:#555'>"
             f"{edge.get('from')} → {edge.get('to')}</span>"]
 
@@ -290,9 +290,9 @@ def _edge_tooltip(edge: Dict[str, Any]) -> str:
         out.append("</table>")
         return "".join(out)
 
-    rows.append(_section("Условия", conds))
-    rows.append(_section("Обновления", updates))
-    rows.append(_section("Прочее", others))
+    rows.append(_section("Conditions", conds))
+    rows.append(_section("Updates", updates))
+    rows.append(_section("Other", others))
     return "".join(rows)
 
 
@@ -305,8 +305,8 @@ def _render_graph(nodes: List[Dict[str, Any]],
     try:
         from pyvis.network import Network
     except ImportError:
-        return "<p style='color:red'>pyvis не установлен. " \
-               "Выполните: pip install pyvis</p>"
+        return "<p style='color:red'>pyvis is not installed. " \
+               "Run: pip install pyvis</p>"
 
     visited_nodes = set()
     visited_edges = set()
@@ -435,51 +435,51 @@ def _safe_step(nav: AgentNavigator):
 
 
 def _show_neo4j_error(err: str):
-    """Дружелюбная панель ошибки с подсказками о типичных причинах."""
-    st.error(f"Ошибка запроса к Neo4j: {err}")
+    """Friendly error panel with hints about common causes."""
+    st.error(f"Neo4j query error: {err}")
     st.info(
-        "Возможные причины:\n"
-        "• Инстанс **Neo4j Aura** уснул после простоя — откройте его "
-        "в браузере, нажмите *Resume*, затем снова «🔌 Подключить».\n"
-        "• Сеть недоступна или неверный URI/порт.\n"
-        "• Истёк токен или сменился пароль — проверьте поля в сайдбаре."
+        "Possible causes:\n"
+        "• The **Neo4j Aura** instance fell asleep after being idle — open it "
+        "in your browser, click *Resume*, then click «🔌 Connect» again.\n"
+        "• The network is unavailable or the URI/port is wrong.\n"
+        "• The token expired or the password changed — check the fields in the sidebar."
     )
 
 
 def _sidebar_connection() -> tuple:
-    """Поля подключения к Neo4j. Значения по умолчанию — из st.secrets."""
-    st.sidebar.header("⚡ Подключение к Neo4j")
+    """Neo4j connection fields. Defaults come from st.secrets."""
+    st.sidebar.header("⚡ Neo4j Connection")
     secrets = _load_neo4j_secrets()
     uri = st.sidebar.text_input("URI",
                                 value=secrets.get("uri", "neo4j+s://"),
                                 placeholder="neo4j+s://xxx.databases.neo4j.io")
-    user = st.sidebar.text_input("Пользователь",
+    user = st.sidebar.text_input("Username",
                                  value=secrets.get("user", "neo4j"))
-    password = st.sidebar.text_input("Пароль", type="password",
+    password = st.sidebar.text_input("Password", type="password",
                                      value=secrets.get("password", ""))
     return uri, user, password
 
 
 def _sidebar_profile() -> Dict[str, List[float]]:
-    """Конфигуратор профиля агента."""
-    st.sidebar.header("🧠 Профиль агента")
+    """Agent profile configurator."""
+    st.sidebar.header("🧠 Agent Profile")
 
     preset_name = st.sidebar.selectbox(
-        "Пресет", list(PRESETS.keys()), index=0,
-        help="Выбор пресета сбрасывает слайдеры ниже к его значениям.")
-    if st.sidebar.button("⟲ Применить пресет", use_container_width=True):
+        "Preset", list(PRESETS.keys()), index=0,
+        help="Selecting a preset resets the sliders below to its values.")
+    if st.sidebar.button("⟲ Apply preset", use_container_width=True):
         st.session_state.agent_profile = copy.deepcopy(PRESETS[preset_name])
         st.rerun()
 
     profile = copy.deepcopy(st.session_state.agent_profile)
 
     width = st.sidebar.slider(
-        "Полуширина Tri (a = пик − δ, c = пик + δ)",
+        "Tri half-width (a = peak − δ, c = peak + δ)",
         min_value=0.05, max_value=0.30, value=0.10, step=0.01,
-        help="Используется при сдвиге пика слайдером; "
-             "слайдеры показывают только пик `b`.")
+        help="Used when shifting the peak with the slider; "
+             "the sliders only show the peak `b`.")
 
-    with st.sidebar.expander("Эмоции (20)", expanded=False):
+    with st.sidebar.expander("Emotions (20)", expanded=False):
         for em in ALL_EMOTIONS:
             key = f'emotion_{em}'
             label = f"{em} ({EMOTION_LABELS.get(em, em)})"
@@ -489,7 +489,7 @@ def _sidebar_profile() -> Dict[str, List[float]]:
             profile[key] = [max(0.0, new_peak - width), new_peak,
                             min(1.0, new_peak + width)]
 
-    with st.sidebar.expander("Этика (7)", expanded=True):
+    with st.sidebar.expander("Ethics (7)", expanded=True):
         for et in ALL_ETHICS:
             key = f'ethic_{et}'
             label = f"{et} ({ETHIC_LABELS.get(et, et)})"
@@ -511,79 +511,79 @@ def _render_state_tables(nav: AgentNavigator):
     """Текущее Tri-состояние эмоций и этики."""
     col_em, col_eth = st.columns(2)
     with col_em:
-        st.subheader("Эмоции")
+        st.subheader("Emotions")
         df = pd.DataFrame(nav.emotional_model.as_table(),
-                          columns=["имя", "a", "b", "c", "пик"])
+                          columns=["name", "a", "b", "c", "peak"])
         st.dataframe(df, hide_index=True, use_container_width=True,
                      height=420)
     with col_eth:
-        st.subheader("Этика")
+        st.subheader("Ethics")
         df = pd.DataFrame(nav.ethical_model.as_table(),
-                          columns=["имя", "a", "b", "c", "пик"])
+                          columns=["name", "a", "b", "c", "peak"])
         st.dataframe(df, hide_index=True, use_container_width=True,
                      height=320)
 
 
 def _render_step_panel(step: StepResult):
     """Детали последнего шага: кандидаты, разбивка, TSK-правила."""
-    st.subheader(f"Шаг: {step.from_node} → {step.to_node} "
-                 f"(ребро **{step.edge_id}**, ΣΔE = {step.total_dev})")
+    st.subheader(f"Step: {step.from_node} → {step.to_node} "
+                 f"(edge **{step.edge_id}**, ΣΔE = {step.total_dev})")
 
     m1, m2, m3 = st.columns(3)
-    m1.metric("Sem (эмоц. состояние)", f"{step.sem:.4f}")
-    m2.metric("Seth (этич. оценка)", f"{step.seth:.4f}")
+    m1.metric("Sem (emotional state)", f"{step.sem:.4f}")
+    m2.metric("Seth (ethical score)", f"{step.seth:.4f}")
     m3.metric("Sem + Seth", f"{step.sem + step.seth:.4f}")
 
     cand_df = pd.DataFrame(
-        [{'ребро': c['edge_id'], 'в узел': c['next_id'],
-          'ΣΔE': c['total_dev'], 'эмоции': c['em_dev'], 'этика': c['eth_dev'],
+        [{'edge': c['edge_id'], 'to node': c['next_id'],
+          'ΣΔE': c['total_dev'], 'emotions': c['em_dev'], 'ethics': c['eth_dev'],
           'β': c.get('barrier'),
-          'допустимо': '✓' if c.get('admissible', True) else '✗',
-          'выбрано': c['edge_id'] == step.edge_id}
+          'admissible': '✓' if c.get('admissible', True) else '✗',
+          'chosen': c['edge_id'] == step.edge_id}
          for c in step.candidates]
     ).sort_values("ΣΔE")
-    st.markdown("**Рёбра-кандидаты**")
+    st.markdown("**Candidate edges**")
     st.dataframe(cand_df, hide_index=True, use_container_width=True)
 
     failed = [(c['edge_id'], f)
               for c in step.candidates
               for f in c.get('failed_conditions', [])]
     if failed:
-        with st.expander("Нарушенные условия недопустимых рёбер"):
-            f_df = pd.DataFrame(failed, columns=["ребро", "нарушенное условие"])
+        with st.expander("Violated conditions of inadmissible edges"):
+            f_df = pd.DataFrame(failed, columns=["edge", "violated condition"])
             st.dataframe(f_df, hide_index=True, use_container_width=True)
 
     if step.deviation_details:
-        with st.expander("Разбивка ΣΔE по условиям выбранного ребра"):
+        with st.expander("ΣΔE breakdown for the chosen edge's conditions"):
             det_df = pd.DataFrame(
                 step.deviation_details,
-                columns=["параметр", "пик ограничения", "пик агента", "|Δ|"])
+                columns=["parameter", "condition peak", "agent peak", "|Δ|"])
             st.dataframe(det_df, hide_index=True, use_container_width=True)
 
     col_em, col_eth = st.columns(2)
     with col_em:
-        st.markdown("**Эмоциональные TSK-правила (активные)**")
+        st.markdown("**Emotional TSK rules (active)**")
         if step.em_activations:
             df = pd.DataFrame(step.em_activations,
-                              columns=["правило", "w", "описание"])
+                              columns=["rule", "w", "description"])
             st.dataframe(df, hide_index=True, use_container_width=True)
         else:
-            st.caption("— активных правил нет")
+            st.caption("— no active rules")
         if step.em_deltas:
-            st.markdown("**Δ эмоций (TSK):** " +
+            st.markdown("**Δ emotions (TSK):** " +
                         ", ".join(f"`{k}`: {v:+.4f}"
                                   for k, v in step.em_deltas.items()))
 
     with col_eth:
-        st.markdown("**Этические TSK-правила (активные)**")
+        st.markdown("**Ethical TSK rules (active)**")
         if step.eth_activations:
             df = pd.DataFrame(step.eth_activations,
-                              columns=["правило", "w", "описание", "приоритет"])
+                              columns=["rule", "w", "description", "priority"])
             st.dataframe(df, hide_index=True, use_container_width=True)
         else:
-            st.caption("— активных правил нет")
+            st.caption("— no active rules")
         if step.eth_deltas:
-            st.markdown("**Δ этики (TSK):** " +
+            st.markdown("**Δ ethics (TSK):** " +
                         ", ".join(f"`{k}`: {v:+.4f}"
                                   for k, v in step.eth_deltas.items()))
 
@@ -596,7 +596,7 @@ def _render_trust_report(nav: AgentNavigator, final_node_id: str):
     (см. seed_scenario.py); дополняется итоговыми Sem/Seth агента
     и протоколом переходов.
     """
-    st.header("📋 Отчёт о доверии клиенту")
+    st.header("📋 Client Trust Report")
 
     final_props: Dict[str, Any] = {}
     if st.session_state.topology:
@@ -610,21 +610,21 @@ def _render_trust_report(nav: AgentNavigator, final_node_id: str):
     verdict = final_props.get('verdict')
 
     if description:
-        st.markdown(f"**Итоговая ситуация ({final_node_id}):** {description}")
+        st.markdown(f"**Final situation ({final_node_id}):** {description}")
     if verdict:
         st.info(verdict)
     else:
-        st.caption("Для финального узла вердикт не задан — "
-                   "прогон завершился в промежуточной ситуации.")
+        st.caption("No verdict is set for the final node — "
+                   "the run ended in an intermediate situation.")
 
     sem = nav.emotional_model.compute_sem()
     seth = nav.ethical_model.compute_seth()
     m1, m2 = st.columns(2)
-    m1.metric("Итоговое эмоциональное состояние агента (Sem)", f"{sem:.4f}")
-    m2.metric("Итоговая этическая оценка агента (Seth)", f"{seth:.4f}")
+    m1.metric("Agent's final emotional state (Sem)", f"{sem:.4f}")
+    m2.metric("Agent's final ethical score (Seth)", f"{seth:.4f}")
 
     if nav.path:
-        st.markdown("**Протокол переходов:** " + " → ".join(
+        st.markdown("**Transition log:** " + " → ".join(
             [nav.path[0][0]] + [s[2] for s in nav.path]))
 
 
@@ -633,37 +633,37 @@ def _render_trust_report(nav: AgentNavigator, final_node_id: str):
 # ──────────────────────────────────────────────────────────────────────
 
 def main():
-    st.set_page_config(page_title="Сценарная сеть · кредитный скоринг",
+    st.set_page_config(page_title="Scenario Network · Credit Scoring",
                        page_icon="🏦", layout="wide")
     _ss_init()
 
-    st.title("🏦 Навигация агента по сценарной сети «Кредитный скоринг»")
-    st.caption("Агент — ИИ-помощник кредитного аналитика. TSK-вывод над "
-               "эмоциональной и этической моделями. Граф состояний хранится "
-               "в Neo4j; действие выбирается по объединённому режиму: "
-               "все неравенства условий И Sem + Seth > β, затем минимальная ΣΔE.")
+    st.title("🏦 Agent Navigation Through the Scenario Network «Credit Scoring»")
+    st.caption("The agent is an AI assistant for a bank credit analyst. TSK inference over "
+               "the emotional and ethical models. The state graph is stored "
+               "in Neo4j; the action is chosen using the combined mode: "
+               "all condition inequalities AND Sem + Seth > β, then minimal ΣΔE.")
 
-    # ── Сайдбар ────────────────────────────────────────────────────
+    # ── Sidebar ────────────────────────────────────────────────────
     uri, user, password = _sidebar_connection()
     profile = _sidebar_profile()
 
-    st.sidebar.header("🎯 Управление")
-    start_node = st.sidebar.text_input("Начальный узел", value="V0")
+    st.sidebar.header("🎯 Controls")
+    start_node = st.sidebar.text_input("Start node", value="V0")
 
     st.session_state.selection_mode = 'combined'
 
     st.session_state.verbose_console = st.sidebar.checkbox(
-        "Подробный лог в консоль", value=False,
-        help="Логи навигатора печатаются в stdout/stderr сервера Streamlit.")
+        "Verbose console log", value=False,
+        help="Navigator logs are printed to the Streamlit server's stdout/stderr.")
 
     col_a, col_b = st.sidebar.columns(2)
-    connect_btn = col_a.button("🔌 Подключить", use_container_width=True)
-    reset_btn = col_b.button("⟲ Сброс", use_container_width=True)
+    connect_btn = col_a.button("🔌 Connect", use_container_width=True)
+    reset_btn = col_b.button("⟲ Reset", use_container_width=True)
 
     if connect_btn:
         nav = _connect(uri, user, password)
         if nav is not None:
-            # Закрываем старое подключение.
+            # Close the old connection.
             old = st.session_state.nav
             if old is not None:
                 try:
@@ -675,7 +675,7 @@ def main():
                 st.session_state.topology = nav.fetch_graph_topology_full()
             except Exception as exc:  # noqa: BLE001
                 st.session_state.topology = None
-                st.warning(f"Не удалось прочитать топологию графа: {exc}")
+                st.warning(f"Failed to read the graph topology: {exc}")
             nav.init_agent(profile)
             st.session_state.current_node = start_node
             st.session_state.finished = False
@@ -692,20 +692,20 @@ def main():
         st.rerun()
 
     if st.session_state.connection_error:
-        st.error(f"Ошибка подключения: {st.session_state.connection_error}")
+        st.error(f"Connection error: {st.session_state.connection_error}")
 
     nav: Optional[AgentNavigator] = st.session_state.nav
     if nav is None:
-        st.info("👈 Укажите параметры Neo4j в сайдбаре и нажмите "
-                "«Подключить».")
+        st.info("👈 Enter the Neo4j parameters in the sidebar and click "
+                "«Connect».")
         return
 
-    # ── Кнопки шага и авторежима ───────────────────────────────────
+    # ── Step and auto-run buttons ───────────────────────────────────
     st.markdown("---")
     ctrl_step, ctrl_auto, ctrl_export = st.columns([1, 1, 2])
-    do_step = ctrl_step.button("▶ Шаг", use_container_width=True,
+    do_step = ctrl_step.button("▶ Step", use_container_width=True,
                                disabled=st.session_state.finished)
-    do_auto = ctrl_auto.button("⏭ До конца", use_container_width=True,
+    do_auto = ctrl_auto.button("⏭ Run to end", use_container_width=True,
                                disabled=st.session_state.finished)
 
     if do_step:
@@ -714,16 +714,16 @@ def main():
             _show_neo4j_error(err)
         elif s is None:
             st.session_state.finished = True
-            st.success(f"Узел {st.session_state.current_node}: переходы "
-                       f"исчерпаны (нет рёбер либо ни одно не проходит "
-                       f"по условиям/барьерам). Прогон завершён.")
+            st.success(f"Node {st.session_state.current_node}: transitions "
+                       f"exhausted (no edges, or none pass "
+                       f"the conditions/barriers). Run finished.")
         else:
             st.session_state.last_step = s
             st.session_state.history.append(_step_to_dict(s))
             st.session_state.current_node = s.to_node
 
     if do_auto:
-        # Защита от бесконечного цикла на потенциально циклических графах
+        # Guard against an infinite loop on potentially cyclic graphs
         guard = 0
         while not st.session_state.finished and guard < 1000:
             guard += 1
@@ -738,7 +738,7 @@ def main():
             st.session_state.history.append(_step_to_dict(s))
             st.session_state.current_node = s.to_node
 
-    # ── Экспорт истории ────────────────────────────────────────────
+    # ── Export history ────────────────────────────────────────────
     if st.session_state.history:
         ts = datetime.now().strftime("%Y%m%d_%H%M%S")
         export_payload = {
@@ -754,18 +754,18 @@ def main():
             'history': st.session_state.history,
         }
         ctrl_export.download_button(
-            "💾 Экспорт прогона (JSON)",
+            "💾 Export run (JSON)",
             data=json.dumps(export_payload, ensure_ascii=False, indent=2),
             file_name=f"agent_run_{ts}.json",
             mime="application/json",
             use_container_width=True)
 
-    # ── Текущая позиция ────────────────────────────────────────────
-    st.markdown(f"### Текущий узел: **`{st.session_state.current_node}`**")
+    # ── Current position ────────────────────────────────────────────
+    st.markdown(f"### Current node: **`{st.session_state.current_node}`**")
     if st.session_state.finished:
-        st.success("🏁 Прогон завершён.")
+        st.success("🏁 Run finished.")
 
-    # ── Граф ───────────────────────────────────────────────────────
+    # ── Graph ───────────────────────────────────────────────────────
     if st.session_state.topology:
         nodes, edges = st.session_state.topology
         html = _render_graph(nodes, edges,
@@ -773,34 +773,34 @@ def main():
                              nav.path)
         st.components.v1.html(html, height=540, scrolling=False)
     else:
-        st.warning("Топология графа не загружена — "
-                   "нажмите «Подключить» ещё раз после подключения.")
+        st.warning("Graph topology not loaded — "
+                   "click «Connect» again after connecting.")
 
-    # ── Отчёт о доверии (по завершении прогона) ────────────────────
+    # ── Trust report (once the run finishes) ────────────────────
     if st.session_state.finished and st.session_state.current_node:
         st.markdown("---")
         _render_trust_report(nav, st.session_state.current_node)
 
-    # ── Панель последнего шага ─────────────────────────────────────
+    # ── Last step panel ─────────────────────────────────────
     if st.session_state.last_step is not None:
         st.markdown("---")
         _render_step_panel(st.session_state.last_step)
 
-    # ── Состояние агента ───────────────────────────────────────────
+    # ── Agent state ───────────────────────────────────────────
     st.markdown("---")
-    st.header("Состояние агента")
+    st.header("Agent State")
     _render_state_tables(nav)
 
-    # ── История пути ───────────────────────────────────────────────
+    # ── Path history ───────────────────────────────────────────
     if nav.path:
         st.markdown("---")
-        st.header("Пройденный путь")
+        st.header("Path Taken")
         path_df = pd.DataFrame(
-            [{'#': i + 1, 'из': p[0], 'ребро': p[1], 'в': p[2],
+            [{'#': i + 1, 'from': p[0], 'edge': p[1], 'to': p[2],
               'ΣΔE': p[3]} for i, p in enumerate(nav.path)])
         st.dataframe(path_df, hide_index=True, use_container_width=True)
         path_str = " → ".join([nav.path[0][0]] + [s[2] for s in nav.path])
-        st.markdown(f"**Краткий путь:** `{path_str}`")
+        st.markdown(f"**Path summary:** `{path_str}`")
 
 
 if __name__ == "__main__":
