@@ -21,3 +21,15 @@ neo4j==6.0.2
 streamlit>=1.50.0
 pyvis>=0.3.2
 pandas>=2.0
+
+# LLM-модуль оценки состояния по тексту (llm_agent.py, llm_demo.py) -
+# отдельный необязательный компонент, в три ядровых модуля не проникает.
+#
+# Настройка:
+#   export ANTHROPIC_API_KEY="..."      # обязательно для llm_demo.py
+#   export ANTHROPIC_MODEL="..."        # опционально, см. DEFAULT_MODEL в llm_agent.py
+#
+# Запуск демо (офлайн, без Neo4j):
+#   python llm_demo.py
+
+anthropic>=0.40
