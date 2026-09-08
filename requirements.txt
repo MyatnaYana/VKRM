@@ -24,12 +24,18 @@ pandas>=2.0
 
 # LLM-модуль оценки состояния по тексту (llm_agent.py, llm_demo.py) -
 # отдельный необязательный компонент, в три ядровых модуля не проникает.
+# Работает с ЛОКАЛЬНОЙ моделью через Ollama и дополнительных pip-пакетов
+# НЕ требует: только стандартная библиотека Python.
 #
-# Настройка:
-#   export ANTHROPIC_API_KEY="..."      # обязательно для llm_demo.py
-#   export ANTHROPIC_MODEL="..."        # опционально, см. DEFAULT_MODEL в llm_agent.py
+# Установка один раз:
+#   1. Ollama для macOS:  https://ollama.com/download
+#   2. ollama pull llama3.2:3b       # ~2 ГБ, модель по умолчанию
+#
+# Необязательные переменные окружения:
+#   export OLLAMA_MODEL="qwen3:4b"   # другая модель
+#   export OLLAMA_HOST="http://localhost:11434"
+#   export LLM_FEWSHOT=0             # промпт без примеров-калибровки
+#   export LLM_CACHE=0               # без кэша ответов
 #
 # Запуск демо (офлайн, без Neo4j):
 #   python llm_demo.py
-
-anthropic>=0.40

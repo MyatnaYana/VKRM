@@ -7,3 +7,6 @@ lib/
 
 # Git 
 .git
+
+# Кэш ответов локальной LLM
+.llm_cache.json
