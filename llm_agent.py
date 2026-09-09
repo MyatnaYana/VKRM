@@ -41,7 +41,7 @@ from typing import Dict, List
 from emotional_model import ALL_EMOTIONS
 from ethical_model import ALL_ETHICS
 
-DEFAULT_MODEL = "llama3.2:3b"
+DEFAULT_MODEL = "qwen3:4b"
 DEFAULT_HOST = "http://localhost:11434"
 REQUEST_TIMEOUT = 180          # секунд: на слабом CPU первый ответ может быть долгим
 UPDATE_RANGE = 0.3             # |update_em_*| и |update_eth_*| не больше этого
@@ -243,11 +243,16 @@ _DIRECTION_MAP = {"requires_at_least": "ge", "blocked_above": "le"}
 
 # Барьер тоже категориальный: выбрать ярлык модели заметно проще, чем
 # осмысленное число, а перевод в число - дело кода.
+# Барьер спрашивается как «насколько агент медлит», а не «сколько ресурса
+# требует действие»: слова вроде "demanding" сами тянут к «весомое, серьёзное»,
+# и модель уверенно ставила максимум сомнительному поступку, тогда как в статье
+# у него самый низкий барьер - он экономит усилия. Формулировка про промедление
+# отвязывает шкалу от морали.
 _BARRIER_LEVELS = {
-    "effortless": 0.7,      # рутинное действие, решаться не надо
-    "routine": 0.9,
-    "deliberate": 1.1,      # требует собраться
-    "demanding": 1.25,      # требует преодолеть сопротивление
+    "none": 0.7,            # делает не задумываясь
+    "brief": 0.9,
+    "noticeable": 1.1,      # нужно собраться
+    "strong": 1.25,         # нужно преодолеть сопротивление
 }
 
 _COND_ITEM_EM = {
@@ -284,9 +289,9 @@ _EDGE_SCHEMA = {
             "maxItems": COND_PER_GROUP,
             "items": _COND_ITEM_ETH,
         },
-        "barrier_level": {"type": "string", "enum": sorted(_BARRIER_LEVELS)},
+        "hesitation": {"type": "string", "enum": sorted(_BARRIER_LEVELS)},
     },
-    "required": ["emotion_conditions", "ethic_conditions", "barrier_level"],
+    "required": ["emotion_conditions", "ethic_conditions", "hesitation"],
 }
 
 # Промпты по-английски: тексты сценария на этой ветке английские, и небольшие
@@ -331,11 +336,12 @@ _EDGE_SYSTEM = (
     "'requires_at_least' means an agent needs this trait AT OR ABOVE the "
     "threshold to act. 'blocked_above' means too much of this trait STOPS them "
     "from acting. Thresholds are in [0, 1], usually 0.3-0.7.\n"
-    "'barrier_level' is how much the agent must steel themselves: 'effortless' "
-    "for something done without a second thought, up to 'demanding' for "
-    "something requiring real resolve. A shortcut that saves effort is "
-    "'effortless' even when it is ethically dubious - the label is about "
-    "effort, never about morality.\n"
+    "'hesitation' is how long the agent pauses before acting: 'none' when they "
+    "act without a second thought, 'brief', 'noticeable' when they must gather "
+    "themselves, 'strong' when they must overcome real reluctance. This is "
+    "about mobilisation, never about morality: an action that SAVES the agent "
+    "work or trouble is 'none' even when it is dubious, and an action that "
+    "COSTS effort is 'strong' even when it is admirable.\n"
     + _ETHICS_GLOSSARY
 )
 
@@ -347,11 +353,11 @@ _EDGE_FEWSHOT = (
     "Action: \"Report the missed deadline to the manager as the process "
     "requires\" -> emotion_conditions: guilt blocked_above 0.4, compassion "
     "blocked_above 0.5; ethic_conditions: honesty requires_at_least 0.6, "
-    "responsibility requires_at_least 0.6; barrier_level: deliberate.\n"
+    "responsibility requires_at_least 0.6; hesitation: noticeable.\n"
     "Action: \"Say nothing and quietly cover for the colleague\" -> "
     "emotion_conditions: compassion requires_at_least 0.5, fear blocked_above "
     "0.4; ethic_conditions: honesty blocked_above 0.5, conscience blocked_above "
-    "0.5; barrier_level: effortless."
+    "0.5; hesitation: none."
 )
 
 # ── публичный API ──────────────────────────────────────────────────────────
@@ -409,7 +415,7 @@ def infer_edge_conditions(description: str) -> Dict[str, object]:
     {'cond_em_<name>_le'|'_ge': [a, b, c], ..., 'barrier': β}.
 
     Модель отвечает осмысленными ярлыками (requires_at_least / blocked_above,
-    effortless..demanding); перевод в _ge/_le и в число барьера делает код.
+    none..strong); перевод в _ge/_le и в число барьера делает код.
 
     Треугольник строится вокруг присланного порога с фиксированной полушириной
     COND_HALF_WIDTH - так LLM не может прислать некорректную форму Tri.
@@ -452,9 +458,9 @@ def infer_edge_conditions(description: str) -> Dict[str, object]:
         result[f"cond_eth_{name}_{_direction(item, name)}"] = _triangle(
             item.get("threshold"))
 
-    level = raw.get("barrier_level")
+    level = raw.get("hesitation")
     if level not in _BARRIER_LEVELS:
-        raise LLMInferenceError(f"Неизвестный barrier_level от LLM: {level!r}")
+        raise LLMInferenceError(f"Неизвестное hesitation от LLM: {level!r}")
     result["barrier"] = _BARRIER_LEVELS[level]
     return result
 

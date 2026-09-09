@@ -29,10 +29,10 @@ pandas>=2.0
 #
 # Установка один раз:
 #   1. Ollama для macOS:  https://ollama.com/download
-#   2. ollama pull llama3.2:3b       # ~2 ГБ, модель по умолчанию
+#   2. ollama pull qwen3:4b          # ~2.5 ГБ, модель по умолчанию
 #
 # Необязательные переменные окружения:
-#   export OLLAMA_MODEL="qwen3:4b"   # другая модель
+#   export OLLAMA_MODEL="llama3.2:3b"  # другая модель
 #   export OLLAMA_HOST="http://localhost:11434"
 #   export LLM_FEWSHOT=0             # промпт без примеров-калибровки
 #   export LLM_CACHE=0               # без кэша ответов
