@@ -46,6 +46,9 @@ DEFAULT_HOST = "http://localhost:11434"
 REQUEST_TIMEOUT = 180          # секунд: на слабом CPU первый ответ может быть долгим
 UPDATE_RANGE = 0.3             # |update_em_*| и |update_eth_*| не больше этого
 COND_HALF_WIDTH = 0.15         # половина ширины треугольника условия
+COND_PER_GROUP = 2             # ровно столько условий на ребро в каждой группе
+MAX_EM_UPDATES = 4             # потолок числа изменяемых эмоций в узле
+MAX_ETH_UPDATES = 3            # потолок числа изменяемых этических переменных
 BARRIER_RANGE = (0.2, 3.0)
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
@@ -174,6 +177,8 @@ _NODE_SCHEMA = {
     "properties": {
         "emotion_updates": {
             "type": "array",
+            "minItems": 0,
+            "maxItems": MAX_EM_UPDATES,
             "items": {
                 "type": "object",
                 "properties": {
@@ -185,6 +190,8 @@ _NODE_SCHEMA = {
         },
         "ethic_updates": {
             "type": "array",
+            "minItems": 0,
+            "maxItems": MAX_ETH_UPDATES,
             "items": {
                 "type": "object",
                 "properties": {
@@ -198,32 +205,43 @@ _NODE_SCHEMA = {
     "required": ["emotion_updates", "ethic_updates"],
 }
 
+# Ровно COND_PER_GROUP эмоциональных и столько же этических условий на ребро.
+# Это не косметика: ΣΔE - СУММА отклонений по условиям, поэтому ребро с двумя
+# условиями механически выигрывает у ребра с тремя, независимо от профиля
+# агента. При равном числе условий сравнение снова осмысленно.
+_COND_ITEM_EM = {
+    "type": "object",
+    "properties": {
+        "emotion": {"type": "string", "enum": _EM_VARS},
+        "direction": {"type": "string", "enum": ["le", "ge"]},
+        "peak": {"type": "number"},
+    },
+    "required": ["emotion", "direction", "peak"],
+}
+_COND_ITEM_ETH = {
+    "type": "object",
+    "properties": {
+        "ethic": {"type": "string", "enum": _ETH_VARS},
+        "direction": {"type": "string", "enum": ["le", "ge"]},
+        "peak": {"type": "number"},
+    },
+    "required": ["ethic", "direction", "peak"],
+}
+
 _EDGE_SCHEMA = {
     "type": "object",
     "properties": {
         "emotion_conditions": {
             "type": "array",
-            "items": {
-                "type": "object",
-                "properties": {
-                    "emotion": {"type": "string", "enum": _EM_VARS},
-                    "direction": {"type": "string", "enum": ["le", "ge"]},
-                    "peak": {"type": "number"},
-                },
-                "required": ["emotion", "direction", "peak"],
-            },
+            "minItems": COND_PER_GROUP,
+            "maxItems": COND_PER_GROUP,
+            "items": _COND_ITEM_EM,
         },
         "ethic_conditions": {
             "type": "array",
-            "items": {
-                "type": "object",
-                "properties": {
-                    "ethic": {"type": "string", "enum": _ETH_VARS},
-                    "direction": {"type": "string", "enum": ["le", "ge"]},
-                    "peak": {"type": "number"},
-                },
-                "required": ["ethic", "direction", "peak"],
-            },
+            "minItems": COND_PER_GROUP,
+            "maxItems": COND_PER_GROUP,
+            "items": _COND_ITEM_ETH,
         },
         "barrier": {"type": "number"},
     },
@@ -233,37 +251,58 @@ _EDGE_SCHEMA = {
 # Промпты по-английски: тексты сценария на этой ветке английские, и небольшие
 # локальные модели заметно устойчивее на одноязычном промпте.
 
+# Глоссарий: модель не знает эту онтологию и без пояснений путает justice с
+# fairness, а барьер принимает за меру моральной тяжести поступка.
+_ETHICS_GLOSSARY = (
+    "The ethical variables mean: responsibility (willingness to answer for the "
+    "consequences); goodness (benevolence, wishing people well); conscience "
+    "(inner self-control, moral self-monitoring); evil (willingness to cause "
+    "harm); honesty (truthfulness, not deceiving); justice (following the rules "
+    "and giving what is due); fairness (impartiality, no favouritism)."
+)
+
+_BARRIER_NOTE = (
+    "'barrier' is how much combined emotional+ethical resource it takes to "
+    "COMMIT to the action - NOT how wrong the action is. A routine, effortless "
+    "action has a LOW barrier (0.6-0.8) even when it is ethically questionable; "
+    "an action that requires overcoming reluctance has a HIGH barrier (1.1-1.3)."
+)
+
 _NODE_SYSTEM = (
     "You estimate how a situation changes an agent's emotional and ethical "
     "state. Report ONLY the variables the situation would actually move - "
-    "typically two to four of them, not all. Each delta is a small signed "
-    "shift, normally between -0.15 and +0.15, and never outside "
-    f"[-{UPDATE_RANGE}, {UPDATE_RANGE}]."
+    "typically two to four of them, never a blanket shift of everything. "
+    "Each delta is a small signed shift, normally between -0.15 and +0.15, "
+    f"and never outside [-{UPDATE_RANGE}, {UPDATE_RANGE}]. "
+    + _ETHICS_GLOSSARY
 )
 
+# Пример-калибровка намеренно из другой предметной области: он задаёт масштаб
+# чисел, но не подсказывает ответы по сети кредитного скоринга.
 _NODE_FEWSHOT = (
-    "\n\nCalibration example. Situation: \"The in-depth check confirms "
-    "discrepancies in the client's form (understated obligations, overstated "
-    "income)\" -> emotion_updates: fear +0.05, pride +0.05; ethic_updates: "
-    "responsibility +0.05."
+    "\n\nCalibration example (unrelated domain). Situation: \"A colleague "
+    "quietly admits they missed a deadline and asks you not to raise it at the "
+    "team meeting\" -> emotion_updates: compassion +0.10, surprise +0.05; "
+    "ethic_updates: conscience +0.05, honesty -0.05."
 )
 
 _EDGE_SYSTEM = (
     "You estimate what an agent's state must look like for an action to be "
-    "available, and how hard the action is to commit to. For each relevant "
-    "variable give a direction and a threshold in [0, 1]: 'ge' means the "
-    "agent's level must be at least the threshold, 'le' means at most it. "
-    "Report ONLY genuinely relevant variables - typically two to four in "
-    "total, not all of them. 'barrier' is the combined emotional+ethical "
-    "resource the action demands, normally between 0.6 and 1.3."
+    "available, and how hard the action is to commit to. Give EXACTLY "
+    f"{COND_PER_GROUP} emotional and EXACTLY {COND_PER_GROUP} ethical "
+    "conditions - choose the ones that most sharply separate agents who would "
+    "take this action from agents who would not. For each, give a direction and "
+    "a threshold in [0, 1]: 'ge' means the agent's level must be at least the "
+    "threshold, 'le' means at most it. "
+    + _ETHICS_GLOSSARY + " " + _BARRIER_NOTE
 )
 
 _EDGE_FEWSHOT = (
-    "\n\nCalibration example. Action: \"Send the application for an in-depth "
-    "manual review\" -> emotion_conditions: fear le 0.6, compassion ge 0.3; "
-    "ethic_conditions: responsibility ge 0.6, honesty ge 0.6; barrier 1.1."
+    "\n\nCalibration example (unrelated domain). Action: \"Report the missed "
+    "deadline to the manager as the process requires\" -> emotion_conditions: "
+    "compassion le 0.5, guilt le 0.4; ethic_conditions: honesty ge 0.6, "
+    "responsibility ge 0.6; barrier 1.1."
 )
-
 
 # ── публичный API ──────────────────────────────────────────────────────────
 
@@ -290,7 +329,7 @@ def infer_node_update(description: str, current_emotions: dict,
     raw = _post_chat(system, user, _NODE_SCHEMA)
 
     result: Dict[str, float] = {}
-    for item in (raw.get("emotion_updates") or []):
+    for item in (raw.get("emotion_updates") or [])[:MAX_EM_UPDATES]:
         name, delta = item.get("emotion"), float(item.get("delta", 0.0))
         if name not in ALL_EMOTIONS:
             raise LLMInferenceError(f"Неизвестная эмоция от LLM: {name!r}")
@@ -299,7 +338,7 @@ def infer_node_update(description: str, current_emotions: dict,
                 f"update_em_{name} = {delta} вне диапазона ±{UPDATE_RANGE}")
         if delta:
             result[f"update_em_{name}"] = round(delta, 3)
-    for item in (raw.get("ethic_updates") or []):
+    for item in (raw.get("ethic_updates") or [])[:MAX_ETH_UPDATES]:
         name, delta = item.get("ethic"), float(item.get("delta", 0.0))
         if name not in ALL_ETHICS:
             raise LLMInferenceError(
@@ -322,6 +361,10 @@ def infer_edge_conditions(description: str) -> Dict[str, object]:
     Треугольник строится вокруг присланного моделью пика с фиксированной
     полушириной COND_HALF_WIDTH - так LLM не может прислать некорректную
     форму Tri (a>b, b>c и т. п.).
+
+    Число условий фиксировано (COND_PER_GROUP на группу): ΣΔE суммируется
+    по условиям, и ребро с меньшим их числом иначе выигрывало бы у соседей
+    просто по арифметике, а не по близости к профилю агента.
     """
     system = _EDGE_SYSTEM + (_EDGE_FEWSHOT if _fewshot() else "")
     user = f"Action (an edge of the scenario network):\n{description}"
@@ -336,7 +379,7 @@ def infer_edge_conditions(description: str) -> Dict[str, object]:
                 min(1.0, round(peak + COND_HALF_WIDTH, 4))]
 
     result: Dict[str, object] = {}
-    for item in (raw.get("emotion_conditions") or []):
+    for item in (raw.get("emotion_conditions") or [])[:COND_PER_GROUP]:
         name, direction = item.get("emotion"), item.get("direction")
         if name not in ALL_EMOTIONS:
             raise LLMInferenceError(f"Неизвестная эмоция от LLM: {name!r}")
@@ -344,7 +387,7 @@ def infer_edge_conditions(description: str) -> Dict[str, object]:
             raise LLMInferenceError(
                 f"Некорректное direction для {name}: {direction!r}")
         result[f"cond_em_{name}_{direction}"] = _triangle(item.get("peak"))
-    for item in (raw.get("ethic_conditions") or []):
+    for item in (raw.get("ethic_conditions") or [])[:COND_PER_GROUP]:
         name, direction = item.get("ethic"), item.get("direction")
         if name not in ALL_ETHICS:
             raise LLMInferenceError(
