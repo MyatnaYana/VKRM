@@ -26,10 +26,16 @@ import time
 from typing import List, Tuple
 
 from agent_navigator import AgentNavigator, _cli_scenarios, run_offline
-from seed_scenario import NODES, EDGES
+from seed_scenario import NODES, EDGES, BASE_AGENT
 from llm_agent import infer_node_update, infer_edge_conditions, LLMInferenceError
 
 NODES_BY_ID = {n['id']: n for n in NODES}
+
+# Условия ставятся только на переменные, которые у агентов сценария заданы.
+# Остальные тождественно нулевые, и условие `_ge` на них закрывает ребро для
+# всех профилей сразу (так в прошлом прогоне выпало E7 с contempt >= 0.5).
+AVAILABLE_EM = [k[len('emotion_'):] for k in BASE_AGENT if k.startswith('emotion_')]
+AVAILABLE_ETH = [k[len('ethic_'):] for k in BASE_AGENT if k.startswith('ethic_')]
 
 
 def _outgoing_edges(node_id: str) -> List[dict]:
@@ -52,7 +58,9 @@ def _llm_edge_props(edge: dict, verbose: bool) -> dict:
     _progress(f"ребро {edge['id']}", verbose)
     t0 = time.time()
     try:
-        props = infer_edge_conditions(edge['description'])
+        props = infer_edge_conditions(edge['description'],
+                                      available_emotions=AVAILABLE_EM,
+                                      available_ethics=AVAILABLE_ETH)
         if verbose:
             print(f"\r    [LLM {time.time() - t0:5.1f}с] ребро {edge['id']}: {props}")
         return props

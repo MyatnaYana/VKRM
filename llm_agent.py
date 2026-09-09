@@ -36,7 +36,7 @@ import os
 import re
 import urllib.error
 import urllib.request
-from typing import Dict, List
+from typing import Dict, List, Optional
 
 from emotional_model import ALL_EMOTIONS
 from ethical_model import ALL_ETHICS
@@ -263,12 +263,8 @@ def _numeric_scale() -> bool:
     return os.environ.get("LLM_SCALE", "numeric").lower() != "labels"
 
 
-def _slot_names(var_key: str) -> List[str]:
-    return _EM_VARS if var_key == "emotion" else _ETH_VARS
-
-
-def _slot_schema(var_key: str) -> dict:
-    props = {var_key: {"type": "string", "enum": _slot_names(var_key)}}
+def _slot_schema(var_key: str, names: List[str]) -> dict:
+    props = {var_key: {"type": "string", "enum": names}}
     required = [var_key]
     if _numeric_scale():
         props.update({"low": {"type": "number"},
@@ -281,8 +277,10 @@ def _slot_schema(var_key: str) -> dict:
     return {"type": "object", "properties": props, "required": required}
 
 
-def _edge_schema() -> dict:
-    props = {name: _slot_schema(var_key) for name, var_key, _, _, _ in _SLOTS}
+def _edge_schema(em_vars: List[str], eth_vars: List[str]) -> dict:
+    props = {name: _slot_schema(var_key,
+                                em_vars if var_key == "emotion" else eth_vars)
+             for name, var_key, _, _, _ in _SLOTS}
     if _numeric_scale():
         props["barrier"] = {"type": "number"}
         last = "barrier"
@@ -343,9 +341,14 @@ _EFFORT_LABELS = (
 )
 
 
-def _edge_system() -> str:
+def _edge_system(em_vars: List[str], eth_vars: List[str]) -> str:
     numeric = _numeric_scale()
     return (
+        f"The agents in this scenario have only these emotions: "
+        f"{', '.join(em_vars)}; and these ethical variables: "
+        f"{', '.join(eth_vars)}. Every other trait is zero for every agent, so "
+        "naming one in a PUSH slot would make the action impossible for "
+        "everyone. Choose only from the lists above.\n"
         "For a given action you answer two separate questions about an agent's "
         "disposition. You never judge the action itself.\n"
         "PUSH: which trait, at or above some level, makes an agent go for this "
@@ -437,7 +440,10 @@ def infer_node_update(description: str, current_emotions: dict,
     return result
 
 
-def infer_edge_conditions(description: str) -> Dict[str, object]:
+def infer_edge_conditions(description: str,
+                          available_emotions: Optional[List[str]] = None,
+                          available_ethics: Optional[List[str]] = None
+                          ) -> Dict[str, object]:
     """
     По тексту ребра (действия) вернуть словарь свойств ребра в формате,
     который build_candidates()/check_edge_conditions() уже читают напрямую,
@@ -450,15 +456,27 @@ def infer_edge_conditions(description: str) -> Dict[str, object]:
     условиям, и ребро с меньшим их числом иначе выигрывало бы у соседей просто
     по арифметике.
 
+    available_emotions/available_ethics ограничивают выбор именами, которые у
+    агентов сценария вообще заданы. Без этого модель выбирает из всех 20 эмоций,
+    тогда как в профилях заполнены 10, а остальные тождественно нулевые - и
+    условие `_ge` на такой переменной делает ребро недостижимым для всех сразу.
+
     Числа зависят от LLM_SCALE: numeric (по умолчанию) - тройку Tri и барьер
     выдаёт модель; labels - модель даёт порог и ярлык усилия, числа подставляет
     код. Порядок в тройке восстанавливается сортировкой, значения зажимаются
     в [0, 1].
     """
     numeric = _numeric_scale()
-    system = _edge_system() + (_edge_fewshot() if _fewshot() else "")
+    em_vars = sorted(available_emotions) if available_emotions else _EM_VARS
+    eth_vars = sorted(available_ethics) if available_ethics else _ETH_VARS
+    unknown = ([e for e in em_vars if e not in ALL_EMOTIONS]
+               + [e for e in eth_vars if e not in ALL_ETHICS])
+    if unknown:
+        raise LLMInferenceError(f"Неизвестные имена переменных: {unknown}")
+
+    system = _edge_system(em_vars, eth_vars) + (_edge_fewshot() if _fewshot() else "")
     user = f"Action (an edge of the scenario network):\n{description}"
-    raw = _post_chat(system, user, _edge_schema())
+    raw = _post_chat(system, user, _edge_schema(em_vars, eth_vars))
 
     def _tri(item, slot) -> List[float]:
         if numeric:
@@ -550,7 +568,13 @@ def _cli():
                    if k.startswith('ethic_')}
             out = infer_node_update(args.text, em, eth)
         else:
-            out = infer_edge_conditions(args.text)
+            from seed_scenario import BASE_AGENT
+            out = infer_edge_conditions(
+                args.text,
+                available_emotions=[k[len('emotion_'):] for k in BASE_AGENT
+                                    if k.startswith('emotion_')],
+                available_ethics=[k[len('ethic_'):] for k in BASE_AGENT
+                                  if k.startswith('ethic_')])
     except LLMInferenceError as ex:
         print(f"\nОШИБКА: {ex}")
         raise SystemExit(1)
