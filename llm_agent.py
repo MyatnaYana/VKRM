@@ -121,17 +121,40 @@ def _post_chat(system: str, user: str, schema: dict) -> dict:
                      {"role": "user", "content": user}],
         "stream": False,
         "format": schema,
-        "options": {"temperature": 0},      # воспроизводимость прогонов
+        # think=False обязателен для «думающих» моделей (Qwen3 и подобные):
+        # под жёсткой грамматикой рассуждению некуда деваться, и генерация
+        # вырождается в очень долгую или бесконечную. Модели без режима
+        # размышления отвечают на этот параметр ошибкой - тогда повторяем без него.
+        "think": False,
+        "options": {
+            "temperature": 0,        # воспроизводимость прогонов
+            "num_predict": 512,      # потолок: вырожденная генерация оборвётся
+        },
     }
-    req = urllib.request.Request(
-        f"{host}/api/chat",
-        data=json.dumps(payload).encode("utf-8"),
-        headers={"Content-Type": "application/json"},
-        method="POST")
+
+    def _send(body_dict):
+        req = urllib.request.Request(
+            f"{host}/api/chat",
+            data=json.dumps(body_dict).encode("utf-8"),
+            headers={"Content-Type": "application/json"},
+            method="POST")
+        with urllib.request.urlopen(req, timeout=REQUEST_TIMEOUT) as resp:
+            return json.loads(resp.read().decode("utf-8"))
 
     try:
-        with urllib.request.urlopen(req, timeout=REQUEST_TIMEOUT) as resp:
-            body = json.loads(resp.read().decode("utf-8"))
+        try:
+            body = _send(payload)
+        except urllib.error.HTTPError as e:
+            detail = e.read().decode("utf-8", "replace")
+            if e.code == 400 and "think" in detail.lower():
+                payload.pop("think", None)      # модель без режима размышления
+                body = _send(payload)
+            else:
+                raise LLMInferenceError(
+                    f"Ollama вернул HTTP {e.code}: {detail[:300]} "
+                    f"(модель '{model}' скачана? `ollama pull {model}`)") from e
+    except LLMInferenceError:
+        raise
     except urllib.error.HTTPError as e:
         detail = e.read().decode("utf-8", "replace")[:300]
         raise LLMInferenceError(
@@ -140,7 +163,8 @@ def _post_chat(system: str, user: str, schema: dict) -> dict:
     except urllib.error.URLError as e:
         raise LLMInferenceError(
             f"Ollama недоступен на {host}: {e.reason}. "
-            f"Запустите приложение Ollama или `ollama serve`.") from e
+            f"Запустите приложение Ollama или `ollama serve`. "
+            f"Если модель большая, первый ответ на CPU может идти минуты.") from e
     except Exception as e:
         raise LLMInferenceError(f"Вызов Ollama не удался: {e}") from e
 
@@ -433,3 +457,54 @@ def infer_edge_conditions(description: str) -> Dict[str, object]:
         raise LLMInferenceError(f"Неизвестный barrier_level от LLM: {level!r}")
     result["barrier"] = _BARRIER_LEVELS[level]
     return result
+
+
+# ── быстрая проверка одного описания ───────────────────────────────────────
+# Полный прогон llm_demo.py - это десятки вызовов модели; для подбора промпта
+# нужен способ посмотреть ответ на ОДНО описание за один вызов.
+#
+#   python llm_agent.py "Send the application for an in-depth manual review"
+#   python llm_agent.py --node "The in-depth check confirms discrepancies"
+#   OLLAMA_MODEL=qwen3:4b python llm_agent.py --edge "..."
+
+def _cli():
+    import argparse
+    import time
+
+    parser = argparse.ArgumentParser(
+        description="Показать, что локальная модель отвечает на одно описание.")
+    parser.add_argument("text", help="текст узла или ребра")
+    parser.add_argument("--node", action="store_true",
+                        help="трактовать текст как узел (по умолчанию - ребро)")
+    parser.add_argument("--no-cache", action="store_true")
+    args = parser.parse_args()
+
+    if args.no_cache:
+        os.environ["LLM_CACHE"] = "0"
+
+    print(f"модель: {_model()}   хост: {_host()}")
+    print(f"{'узел' if args.node else 'ребро'}: {args.text}")
+    print("запрос к модели...", flush=True)
+
+    t0 = time.time()
+    try:
+        if args.node:
+            from seed_scenario import BASE_AGENT
+            em = {k[len('emotion_'):]: v[1] for k, v in BASE_AGENT.items()
+                  if k.startswith('emotion_')}
+            eth = {k[len('ethic_'):]: v[1] for k, v in BASE_AGENT.items()
+                   if k.startswith('ethic_')}
+            out = infer_node_update(args.text, em, eth)
+        else:
+            out = infer_edge_conditions(args.text)
+    except LLMInferenceError as ex:
+        print(f"\nОШИБКА: {ex}")
+        raise SystemExit(1)
+
+    print(f"готово за {time.time() - t0:.1f} с\n")
+    for k, v in sorted(out.items()):
+        print(f"  {k}: {v}")
+
+
+if __name__ == "__main__":
+    _cli()

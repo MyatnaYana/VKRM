@@ -22,6 +22,7 @@ NODES/EDGES/BASE_AGENT прямо из seed_scenario.py.
 """
 import argparse
 import copy
+import time
 from typing import List, Tuple
 
 from agent_navigator import AgentNavigator, _cli_scenarios, run_offline
@@ -35,31 +36,46 @@ def _outgoing_edges(node_id: str) -> List[dict]:
     return [e for e in EDGES if e['from'] == node_id]
 
 
+def _progress(label: str, verbose: bool):
+    """
+    Признак жизни до вызова модели: на CPU один ответ идёт секунды-минуты,
+    и без этого прогон выглядит зависшим.
+    """
+    if verbose:
+        print(f"    ... {label}: запрос к модели", end="", flush=True)
+    else:
+        print(".", end="", flush=True)
+
+
 def _llm_edge_props(edge: dict, verbose: bool) -> dict:
     """cond_em_*/cond_eth_*/barrier от LLM; при сбое - откат на ручные числа."""
+    _progress(f"ребро {edge['id']}", verbose)
+    t0 = time.time()
     try:
         props = infer_edge_conditions(edge['description'])
         if verbose:
-            print(f"    [LLM] ребро {edge['id']}: {props}")
+            print(f"\r    [LLM {time.time() - t0:5.1f}с] ребро {edge['id']}: {props}")
         return props
     except LLMInferenceError as ex:
         if verbose:
-            print(f"    [LLM отказ -> ручные числа] ребро {edge['id']}: {ex}")
+            print(f"\r    [LLM отказ -> ручные числа] ребро {edge['id']}: {ex}")
         return {k: v for k, v in edge.items() if k not in ('from', 'to')}
 
 
 def _llm_node_props(node: dict, nav: AgentNavigator, verbose: bool) -> dict:
     """update_em_*/update_eth_* от LLM; при сбое - откат на ручные числа узла."""
+    _progress(f"узел {node['id']}", verbose)
+    t0 = time.time()
     try:
         current_em = nav.emotional_model.get_nonzero()
         current_eth = nav.ethical_model.get_nonzero()
         props = infer_node_update(node['description'], current_em, current_eth)
         if verbose:
-            print(f"    [LLM] узел {node['id']}: {props}")
+            print(f"\r    [LLM {time.time() - t0:5.1f}с] узел {node['id']}: {props}")
         return props
     except LLMInferenceError as ex:
         if verbose:
-            print(f"    [LLM отказ -> ручные числа] узел {node['id']}: {ex}")
+            print(f"\r    [LLM отказ -> ручные числа] узел {node['id']}: {ex}")
         return node
 
 
