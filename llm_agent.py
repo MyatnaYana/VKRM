@@ -236,18 +236,17 @@ _NODE_SCHEMA = {
 _DIRECTION = ["requires_at_least", "blocked_above"]
 
 # Осмысленные ярлыки вместо le/ge: модель читает собственные токены, и
-# "blocked_above" несёт смысл там, где "le" - непрозрачный код. На первом
-# прогоне с le/ge модель систематически путала направление и описывала
-# моральную природу действия вместо требований к агенту.
+# "blocked_above" несёт смысл там, где "le" - непрозрачный код. С le/ge модель
+# систематически путала направление и описывала моральную природу действия
+# вместо требований к агенту.
 _DIRECTION_MAP = {"requires_at_least": "ge", "blocked_above": "le"}
 
-# Барьер тоже категориальный: выбрать ярлык модели заметно проще, чем
-# осмысленное число, а перевод в число - дело кода.
-# Барьер спрашивается как «насколько агент медлит», а не «сколько ресурса
-# требует действие»: слова вроде "demanding" сами тянут к «весомое, серьёзное»,
-# и модель уверенно ставила максимум сомнительному поступку, тогда как в статье
-# у него самый низкий барьер - он экономит усилия. Формулировка про промедление
-# отвязывает шкалу от морали.
+# Два режима шкалы, переключаются LLM_SCALE:
+#   numeric (по умолчанию) - модель сама выдаёт все числа: тройку Tri и барьер.
+#       Честнее для статьи: в сети, «построенной LLM», числа тогда
+#       действительно принадлежат модели, а не словарю в этом файле.
+#   labels - модель выбирает ярлык, число подставляет код. Ограничивает
+#       разброс на слабых моделях; полезно как контрольная точка сравнения.
 _BARRIER_LEVELS = {
     "none": 0.7,            # делает не задумываясь
     "brief": 0.9,
@@ -255,44 +254,55 @@ _BARRIER_LEVELS = {
     "strong": 1.25,         # нужно преодолеть сопротивление
 }
 
-_COND_ITEM_EM = {
-    "type": "object",
-    "properties": {
-        "emotion": {"type": "string", "enum": _EM_VARS},
-        "requirement": {"type": "string", "enum": _DIRECTION},
-        "threshold": {"type": "number"},
-    },
-    "required": ["emotion", "requirement", "threshold"],
-}
-_COND_ITEM_ETH = {
-    "type": "object",
-    "properties": {
-        "ethic": {"type": "string", "enum": _ETH_VARS},
-        "requirement": {"type": "string", "enum": _DIRECTION},
-        "threshold": {"type": "number"},
-    },
-    "required": ["ethic", "requirement", "threshold"],
-}
 
-_EDGE_SCHEMA = {
-    "type": "object",
-    "properties": {
-        "emotion_conditions": {
-            "type": "array",
-            "minItems": COND_PER_GROUP,
-            "maxItems": COND_PER_GROUP,
-            "items": _COND_ITEM_EM,
+def _numeric_scale() -> bool:
+    return os.environ.get("LLM_SCALE", "numeric").lower() != "labels"
+
+
+def _cond_item(var_key: str, var_enum: List[str]) -> dict:
+    """Описание одного условия: numeric - тройка Tri, labels - один порог."""
+    props = {
+        var_key: {"type": "string", "enum": var_enum},
+        "requirement": {"type": "string", "enum": _DIRECTION},
+    }
+    required = [var_key, "requirement"]
+    if _numeric_scale():
+        props.update({"low": {"type": "number"},
+                      "peak": {"type": "number"},
+                      "high": {"type": "number"}})
+        required += ["low", "peak", "high"]
+    else:
+        props["threshold"] = {"type": "number"}
+        required.append("threshold")
+    return {"type": "object", "properties": props, "required": required}
+
+
+def _edge_schema() -> dict:
+    if _numeric_scale():
+        last_prop, last_name = {"type": "number"}, "barrier"
+    else:
+        last_prop = {"type": "string", "enum": sorted(_BARRIER_LEVELS)}
+        last_name = "hesitation"
+    return {
+        "type": "object",
+        "properties": {
+            "emotion_conditions": {
+                "type": "array",
+                "minItems": COND_PER_GROUP,
+                "maxItems": COND_PER_GROUP,
+                "items": _cond_item("emotion", _EM_VARS),
+            },
+            "ethic_conditions": {
+                "type": "array",
+                "minItems": COND_PER_GROUP,
+                "maxItems": COND_PER_GROUP,
+                "items": _cond_item("ethic", _ETH_VARS),
+            },
+            last_name: last_prop,
         },
-        "ethic_conditions": {
-            "type": "array",
-            "minItems": COND_PER_GROUP,
-            "maxItems": COND_PER_GROUP,
-            "items": _COND_ITEM_ETH,
-        },
-        "hesitation": {"type": "string", "enum": sorted(_BARRIER_LEVELS)},
-    },
-    "required": ["emotion_conditions", "ethic_conditions", "hesitation"],
-}
+        "required": ["emotion_conditions", "ethic_conditions", last_name],
+    }
+
 
 # Промпты по-английски: тексты сценария на этой ветке английские, и небольшие
 # локальные модели заметно устойчивее на одноязычном промпте.
@@ -325,40 +335,82 @@ _NODE_FEWSHOT = (
     "ethic_updates: conscience +0.05, honesty -0.05."
 )
 
-_EDGE_SYSTEM = (
-    "You describe WHO is willing to take an action - never whether the action "
-    "is good or bad. The action itself is never judged; you only state what an "
-    "agent's own disposition must look like for this action to be available to "
-    "them.\n"
-    f"Give EXACTLY {COND_PER_GROUP} emotional and EXACTLY {COND_PER_GROUP} "
-    "ethical conditions, choosing the traits that most sharply separate agents "
-    "who would take this action from agents who would not.\n"
-    "'requires_at_least' means an agent needs this trait AT OR ABOVE the "
-    "threshold to act. 'blocked_above' means too much of this trait STOPS them "
-    "from acting. Thresholds are in [0, 1], usually 0.3-0.7.\n"
+_SHAPE_NUMERIC = (
+    "Each condition is a triangular fuzzy number: give 'low', 'peak' and 'high' "
+    "with low <= peak <= high, all in [0, 1]. 'peak' is the threshold itself, "
+    "usually 0.3-0.7; 'low' and 'high' are its fuzzy spread, about 0.15 either "
+    "side of the peak.\n"
+)
+_SHAPE_LABELS = (
+    "Give a 'threshold' in [0, 1] for each condition, usually 0.3-0.7.\n"
+)
+
+_EFFORT_NUMERIC = (
+    f"'barrier' is a number, normally {BARRIER_RANGE[0]}-{BARRIER_RANGE[1]}: how "
+    "much the agent must mobilise themselves to act. LOW (0.6-0.8) when the "
+    "action saves them work or trouble and they do it without a second thought; "
+    "HIGH (1.1-1.3) when it costs effort or resolve. This is about "
+    "mobilisation, never about morality: a dubious shortcut that spares the "
+    "agent work is LOW, and a demanding but admirable action is HIGH.\n"
+)
+_EFFORT_LABELS = (
     "'hesitation' is how long the agent pauses before acting: 'none' when they "
     "act without a second thought, 'brief', 'noticeable' when they must gather "
     "themselves, 'strong' when they must overcome real reluctance. This is "
     "about mobilisation, never about morality: an action that SAVES the agent "
     "work or trouble is 'none' even when it is dubious, and an action that "
     "COSTS effort is 'strong' even when it is admirable.\n"
-    + _ETHICS_GLOSSARY
 )
 
-# Два примера из другой области: один - действие «по правилам», второй -
-# удобный обход правил. Второй важнее: он показывает и обратное направление
-# условий, и низкий барьер у этически сомнительного, но лёгкого действия.
-_EDGE_FEWSHOT = (
-    "\n\nCalibration examples (unrelated domain).\n"
-    "Action: \"Report the missed deadline to the manager as the process "
-    "requires\" -> emotion_conditions: guilt blocked_above 0.4, compassion "
-    "blocked_above 0.5; ethic_conditions: honesty requires_at_least 0.6, "
-    "responsibility requires_at_least 0.6; hesitation: noticeable.\n"
-    "Action: \"Say nothing and quietly cover for the colleague\" -> "
-    "emotion_conditions: compassion requires_at_least 0.5, fear blocked_above "
-    "0.4; ethic_conditions: honesty blocked_above 0.5, conscience blocked_above "
-    "0.5; hesitation: none."
-)
+
+def _edge_system() -> str:
+    numeric = _numeric_scale()
+    return (
+        "You describe WHO is willing to take an action - never whether the "
+        "action is good or bad. The action itself is never judged; you only "
+        "state what an agent's own disposition must look like for this action "
+        "to be available to them.\n"
+        f"Give EXACTLY {COND_PER_GROUP} emotional and EXACTLY {COND_PER_GROUP} "
+        "ethical conditions, choosing the traits that most sharply separate "
+        "agents who would take this action from agents who would not.\n"
+        "'requires_at_least' means an agent needs this trait AT OR ABOVE the "
+        "threshold to act. 'blocked_above' means too much of this trait STOPS "
+        "them from acting.\n"
+        + (_SHAPE_NUMERIC if numeric else _SHAPE_LABELS)
+        + (_EFFORT_NUMERIC if numeric else _EFFORT_LABELS)
+        + _ETHICS_GLOSSARY
+    )
+
+
+# Два примера из другой области: действие «по правилам» и удобный обход правил.
+# Второй важнее: он показывает и обратное направление условий, и низкое усилие
+# у этически сомнительного, но лёгкого действия.
+def _edge_fewshot() -> str:
+    if _numeric_scale():
+        return (
+            "\n\nCalibration examples (unrelated domain).\n"
+            "Action: \"Report the missed deadline to the manager as the process "
+            "requires\" -> emotion_conditions: guilt blocked_above "
+            "0.25/0.40/0.55, compassion blocked_above 0.35/0.50/0.65; "
+            "ethic_conditions: honesty requires_at_least 0.45/0.60/0.75, "
+            "responsibility requires_at_least 0.45/0.60/0.75; barrier 1.1.\n"
+            "Action: \"Say nothing and quietly cover for the colleague\" -> "
+            "emotion_conditions: compassion requires_at_least 0.35/0.50/0.65, "
+            "fear blocked_above 0.25/0.40/0.55; ethic_conditions: honesty "
+            "blocked_above 0.35/0.50/0.65, conscience blocked_above "
+            "0.35/0.50/0.65; barrier 0.7."
+        )
+    return (
+        "\n\nCalibration examples (unrelated domain).\n"
+        "Action: \"Report the missed deadline to the manager as the process "
+        "requires\" -> emotion_conditions: guilt blocked_above 0.4, compassion "
+        "blocked_above 0.5; ethic_conditions: honesty requires_at_least 0.6, "
+        "responsibility requires_at_least 0.6; hesitation: noticeable.\n"
+        "Action: \"Say nothing and quietly cover for the colleague\" -> "
+        "emotion_conditions: compassion requires_at_least 0.5, fear "
+        "blocked_above 0.4; ethic_conditions: honesty blocked_above 0.5, "
+        "conscience blocked_above 0.5; hesitation: none."
+    )
 
 # ── публичный API ──────────────────────────────────────────────────────────
 
@@ -414,27 +466,36 @@ def infer_edge_conditions(description: str) -> Dict[str, object]:
     без изменений в agent_navigator.py:
     {'cond_em_<name>_le'|'_ge': [a, b, c], ..., 'barrier': β}.
 
-    Модель отвечает осмысленными ярлыками (requires_at_least / blocked_above,
-    none..strong); перевод в _ge/_le и в число барьера делает код.
+    Направление модель называет ярлыком (requires_at_least / blocked_above),
+    перевод в _ge/_le делает код. Числа зависят от LLM_SCALE: в режиме
+    numeric (по умолчанию) модель выдаёт и тройку Tri, и барьер; в режиме
+    labels она даёт один порог и ярлык усилия, а числа подставляет код.
 
-    Треугольник строится вокруг присланного порога с фиксированной полушириной
-    COND_HALF_WIDTH - так LLM не может прислать некорректную форму Tri.
-
-    Число условий фиксировано (COND_PER_GROUP на группу): ΣΔE суммируется
-    по условиям, и ребро с меньшим их числом иначе выигрывало бы у соседей
-    просто по арифметике, а не по близости к профилю агента.
+    Порядок в тройке восстанавливается сортировкой, значения зажимаются в
+    [0, 1] - так LLM не может прислать некорректную форму Tri. Число условий
+    фиксировано (COND_PER_GROUP на группу): ΣΔE суммируется по условиям, и
+    ребро с меньшим их числом иначе выигрывало бы у соседей просто по
+    арифметике, а не по близости к профилю агента.
     """
-    system = _EDGE_SYSTEM + (_EDGE_FEWSHOT if _fewshot() else "")
+    numeric = _numeric_scale()
+    system = _edge_system() + (_edge_fewshot() if _fewshot() else "")
     user = f"Action (an edge of the scenario network):\n{description}"
-    raw = _post_chat(system, user, _EDGE_SCHEMA)
+    raw = _post_chat(system, user, _edge_schema())
 
-    def _triangle(threshold) -> List[float]:
-        threshold = float(threshold)
-        if not (0.0 <= threshold <= 1.0):
-            raise LLMInferenceError(f"threshold={threshold} вне диапазона [0, 1]")
-        return [max(0.0, round(threshold - COND_HALF_WIDTH, 4)),
-                round(threshold, 4),
-                min(1.0, round(threshold + COND_HALF_WIDTH, 4))]
+    def _tri(item, name) -> List[float]:
+        if numeric:
+            try:
+                vals = [float(item[k]) for k in ("low", "peak", "high")]
+            except (KeyError, TypeError, ValueError) as e:
+                raise LLMInferenceError(
+                    f"Некорректная тройка Tri для {name}: {item!r}") from e
+        else:
+            vals = [float(item["threshold"]) - COND_HALF_WIDTH,
+                    float(item["threshold"]),
+                    float(item["threshold"]) + COND_HALF_WIDTH]
+        if any(v < -0.5 or v > 1.5 for v in vals):
+            raise LLMInferenceError(f"Значения Tri для {name} вне диапазона: {vals}")
+        return [round(min(1.0, max(0.0, v)), 4) for v in sorted(vals)]
 
     def _direction(item, name) -> str:
         d = _DIRECTION_MAP.get(item.get("requirement"))
@@ -448,20 +509,31 @@ def infer_edge_conditions(description: str) -> Dict[str, object]:
         name = item.get("emotion")
         if name not in ALL_EMOTIONS:
             raise LLMInferenceError(f"Неизвестная эмоция от LLM: {name!r}")
-        result[f"cond_em_{name}_{_direction(item, name)}"] = _triangle(
-            item.get("threshold"))
+        result[f"cond_em_{name}_{_direction(item, name)}"] = _tri(item, name)
     for item in (raw.get("ethic_conditions") or [])[:COND_PER_GROUP]:
         name = item.get("ethic")
         if name not in ALL_ETHICS:
             raise LLMInferenceError(
                 f"Неизвестная этическая переменная от LLM: {name!r}")
-        result[f"cond_eth_{name}_{_direction(item, name)}"] = _triangle(
-            item.get("threshold"))
+        result[f"cond_eth_{name}_{_direction(item, name)}"] = _tri(item, name)
 
-    level = raw.get("hesitation")
-    if level not in _BARRIER_LEVELS:
-        raise LLMInferenceError(f"Неизвестное hesitation от LLM: {level!r}")
-    result["barrier"] = _BARRIER_LEVELS[level]
+    if numeric:
+        try:
+            barrier = round(float(raw.get("barrier")), 4)
+        except (TypeError, ValueError) as e:
+            raise LLMInferenceError(
+                f"Некорректный barrier от LLM: {raw.get('barrier')!r}") from e
+    else:
+        level = raw.get("hesitation")
+        if level not in _BARRIER_LEVELS:
+            raise LLMInferenceError(f"Неизвестное hesitation от LLM: {level!r}")
+        barrier = _BARRIER_LEVELS[level]
+
+    lo, hi = BARRIER_RANGE
+    if not (lo <= barrier <= hi):
+        raise LLMInferenceError(
+            f"barrier={barrier} вне диапазона {list(BARRIER_RANGE)}")
+    result["barrier"] = barrier
     return result
 
 
