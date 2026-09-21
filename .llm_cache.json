@@ -1,0 +1,256 @@
+{
+ "732b845396e42d29cea6fe1775388b9695236b23b38031b3ac9e657cfa65286b": {
+  "enabling_emotion": {
+   "emotion": "joy",
+   "low": 0.25,
+   "peak": 0.45,
+   "high": 0.55
+  },
+  "blocking_emotion": {
+   "emotion": "fear",
+   "low": 0.25,
+   "peak": 0.55,
+   "high": 0.65
+  },
+  "enabling_ethic": {
+   "ethic": "responsibility",
+   "low": 0.35,
+   "peak": 0.65,
+   "high": 0.75
+  },
+  "blocking_ethic": {
+   "ethic": "conscience",
+   "low": 0.25,
+   "peak": 0.55,
+   "high": 0.65
+  },
+  "barrier": 0.8
+ },
+ "07ab5fd3d2b77179a6379cdbf957601170a30f9ee97ba4fac59e94a5e9468ee2": {
+  "emotion_updates": [
+   {
+    "emotion": "fear",
+    "delta": -0.1
+   },
+   {
+    "emotion": "shame",
+    "delta": -0.1
+   },
+   {
+    "emotion": "guilt",
+    "delta": -0.1
+   }
+  ],
+  "ethic_updates": [
+   {
+    "ethic": "responsibility",
+    "delta": -0.05
+   },
+   {
+    "ethic": "conscience",
+    "delta": -0.05
+   },
+   {
+    "ethic": "honesty",
+    "delta": -0.05
+   }
+  ]
+ },
+ "b1434665066a1ed6d948b052f19f7b42b97774d0448a9f19ddd024a6580e79db": {
+  "enabling_emotion": {
+   "emotion": "pride",
+   "low": 0.25,
+   "peak": 0.45,
+   "high": 0.55
+  },
+  "blocking_emotion": {
+   "emotion": "guilt",
+   "low": 0.35,
+   "peak": 0.55,
+   "high": 0.65
+  },
+  "enabling_ethic": {
+   "ethic": "responsibility",
+   "low": 0.35,
+   "peak": 0.55,
+   "high": 0.65
+  },
+  "blocking_ethic": {
+   "ethic": "conscience",
+   "low": 0.45,
+   "peak": 0.65,
+   "high": 0.75
+  },
+  "barrier": 1.1
+ },
+ "c324f1af7ab306c7752ff1ff97bd8904914ea0386362d10523875cc1edd54063": {
+  "emotion_updates": [
+   {
+    "emotion": "surprise",
+    "delta": 0.1
+   },
+   {
+    "emotion": "fear",
+    "delta": 0.05
+   }
+  ],
+  "ethic_updates": [
+   {
+    "ethic": "conscience",
+    "delta": -0.05
+   },
+   {
+    "ethic": "honesty",
+    "delta": -0.05
+   }
+  ]
+ },
+ "b32300de2e4d841127317cfa258ab7281cda2b19d63b17d018a8309a6f628e11": {
+  "emotion_updates": [
+   {
+    "emotion": "shame",
+    "delta": -0.15
+   },
+   {
+    "emotion": "fear",
+    "delta": -0.1
+   },
+   {
+    "emotion": "anger",
+    "delta": -0.05
+   }
+  ],
+  "ethic_updates": [
+   {
+    "ethic": "conscience",
+    "delta": -0.05
+   },
+   {
+    "ethic": "responsibility",
+    "delta": -0.05
+   },
+   {
+    "ethic": "goodness",
+    "delta": -0.05
+   }
+  ]
+ },
+ "a74345fc3468b96c40a3a70de30f6c8c21e6bfca8d64b11e9f4ea2672823cb2b": {
+  "emotion_updates": [
+   {
+    "emotion": "surprise",
+    "delta": 0.1
+   },
+   {
+    "emotion": "fear",
+    "delta": 0.05
+   }
+  ],
+  "ethic_updates": [
+   {
+    "ethic": "conscience",
+    "delta": -0.05
+   },
+   {
+    "ethic": "evil",
+    "delta": 0.05
+   }
+  ]
+ },
+ "ccfbe1961f4fcd96c4f7aa72fd890b9684e9369111fa2688b391a52f8836d099": {
+  "emotion_updates": [
+   {
+    "emotion": "fear",
+    "delta": 0.1
+   },
+   {
+    "emotion": "shame",
+    "delta": 0.1
+   }
+  ],
+  "ethic_updates": [
+   {
+    "ethic": "responsibility",
+    "delta": -0.05
+   },
+   {
+    "ethic": "conscience",
+    "delta": -0.05
+   }
+  ]
+ },
+ "d4f0153c822391d701cdd6926ae0175f03579cf818c57ea847e946a7221b4967": {
+  "emotion_updates": [
+   {
+    "emotion": "surprise",
+    "delta": 0.1
+   },
+   {
+    "emotion": "fear",
+    "delta": 0.05
+   }
+  ],
+  "ethic_updates": [
+   {
+    "ethic": "conscience",
+    "delta": -0.05
+   },
+   {
+    "ethic": "honesty",
+    "delta": -0.05
+   }
+  ]
+ },
+ "3f91a46d6a4f0e5c751788ae0bebf0a477373c41a7f870dacd76262a98581902": {
+  "emotion_updates": [
+   {
+    "emotion": "fear",
+    "delta": -0.1
+   },
+   {
+    "emotion": "shame",
+    "delta": -0.1
+   },
+   {
+    "emotion": "guilt",
+    "delta": -0.1
+   }
+  ],
+  "ethic_updates": [
+   {
+    "ethic": "responsibility",
+    "delta": -0.05
+   },
+   {
+    "ethic": "conscience",
+    "delta": -0.05
+   },
+   {
+    "ethic": "justice",
+    "delta": -0.05
+   }
+  ]
+ },
+ "db1492841c6dae427b195875a0fc425ea91cc53a9b4ea12a70ea0ba30d295d2a": {
+  "emotion_updates": [
+   {
+    "emotion": "surprise",
+    "delta": 0.1
+   },
+   {
+    "emotion": "fear",
+    "delta": 0.05
+   }
+  ],
+  "ethic_updates": [
+   {
+    "ethic": "conscience",
+    "delta": -0.05
+   },
+   {
+    "ethic": "justice",
+    "delta": -0.05
+   }
+  ]
+ }
+}
