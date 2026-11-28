@@ -18,7 +18,7 @@ from neo4j import GraphDatabase
 from emotional_model import DEFAULT_TSK_LAMBDA, EmotionalModel, get_peak, make_tri
 from ethical_model import EthicalModel
 from fuzzy_core import fuzzy_compare
-from reflection import ReflectionDecision, reflect_credit_scoring
+from reflection import ApplicationEvidence, ReflectionDecision, reflect_credit_scoring
 
 
 # ──────────────────────────────────────────────────────────────────────
@@ -69,7 +69,8 @@ class AgentNavigator:
     def __init__(self, uri: Optional[str] = None, user: Optional[str] = None,
                  password: Optional[str] = None, *,
                  tsk_lambda: float = DEFAULT_TSK_LAMBDA,
-                 enable_reflection: bool = False):
+                 enable_reflection: bool = False,
+                 application_evidence: Optional[ApplicationEvidence] = None):
         self.emotional_model = EmotionalModel(tsk_lambda=tsk_lambda)
         self.ethical_model = EthicalModel(tsk_lambda=tsk_lambda)
         # uri=None позволяет создать навигатор без подключения к Neo4j —
@@ -77,6 +78,7 @@ class AgentNavigator:
         self.driver = (GraphDatabase.driver(uri, auth=(user, password))
                        if uri else None)
         self.path: List[Tuple] = []
+        self.application_evidence = application_evidence
         self.enable_reflection = enable_reflection
         self.reflection_log: List[ReflectionDecision] = []
 
@@ -348,7 +350,8 @@ class AgentNavigator:
 
         if self.enable_reflection:
             feasible_by_id = {candidate['edge_id']: candidate for candidate in feasible}
-            decision = reflect_credit_scoring(current_id, chosen['edge_id'], feasible_by_id)
+            decision = reflect_credit_scoring(current_id, chosen['edge_id'], feasible_by_id,
+                                              self.application_evidence)
             if decision is not None:
                 self.reflection_log.append(decision)
                 if verbose:

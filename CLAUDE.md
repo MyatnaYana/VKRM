@@ -145,6 +145,22 @@ E2 на E1, если E1 проходит условия и барьер M3, ли
 на заданных профилях. Проверки запускаются командой
 `python -m unittest -v test_experiment_m5`.
 
+## Эксперимент M6
+
+Протокол `protocol_m6.md` фиксирует три случая до запуска. В каждом
+используются один профиль M5 и штатные рёбра первого шага V0.
+`ApplicationEvidence` задаёт заявленный и документально подтверждённый
+доход за один период и выполнение остальных условий учебного сценария.
+Передайте объект через `AgentNavigator(application_evidence=...,
+enable_reflection=True)`. При отсутствии контекста применяется правило M4.
+Контекст используется только на этапе рефлексии.
+
+Для воспроизведения выполните `python experiment_m6.py > m6.json`. Для
+независимой оценки выполните `python experiment_m6.py --expert-form > expert.txt`.
+Эксперту предназначен только бланк с описаниями случаев. Ответы можно
+сопоставить с журналом после заполнения. Автоматическая проверка протокола
+запускается командой `python -m unittest -v test_experiment_m6`.
+
 ## Обзор моделей
 
 Интеллектуальный агент перемещается по сценарной сети — графу состояний/переходов в **Neo4j**. Выбор действия — объединённый подход (`combined`, единственный реализованный; параметр `mode` в `step()`/`navigate()` сохранён для совместимости):
@@ -275,7 +291,7 @@ high   = (0.6, 1.0, 1.0)
 
 ## Что НЕ делать
 
-- **Не трогать ничего вне семи файлов и экспериментальных файлов (`fuzzy_core.py`, `test_fuzzy_m1.py`, `test_fuzzy_m2.py`, `test_tsk_m3.py`, `reflection.py`, `test_reflection_m4.py`, `experiment_m5.py`, `test_experiment_m5.py`)** (`agent_navigator.py`, `emotional_model.py`, `ethical_model.py`, `app.py`, `seed_scenario.py`, `test_scenario.py`, `requirements.txt`). `main.py`, `Lab_work/`, `Extra/`, `Everything/`, `Previos/`, `lib/`, `venv/`, любые CSV/`.dot`/PNG/`.docx` — вне области работы.
+- **Не трогать ничего вне семи файлов и экспериментальных файлов (`fuzzy_core.py`, `test_fuzzy_m1.py`, `test_fuzzy_m2.py`, `test_tsk_m3.py`, `reflection.py`, `test_reflection_m4.py`, `experiment_m5.py`, `test_experiment_m5.py`, `experiment_m6.py`, `test_experiment_m6.py`, `protocol_m6.md`)** (`agent_navigator.py`, `emotional_model.py`, `ethical_model.py`, `app.py`, `seed_scenario.py`, `test_scenario.py`, `requirements.txt`). `main.py`, `Lab_work/`, `Extra/`, `Everything/`, `Previos/`, `lib/`, `venv/`, любые CSV/`.dot`/PNG/`.docx` — вне области работы.
 - **Не ломать публичные имена**, на которые могут опираться внешние скрипты и `app.py`: `AgentNavigator`, `EmotionalModel`, `EthicalModel`, `StepResult`, `make_tri`, `shift_tri`, `get_peak`, `tri_membership`, `format_tri`, `ZERO_TRI`, `ALL_EMOTIONS`, `ALL_ETHICS`, `POSITIVE_EMOTIONS`, `NEGATIVE_EMOTIONS`, `EMOTION_TSK_RULES`, `ETHIC_TSK_RULES`, `EMOTION_TERMS`, `ETHIC_TERMS`, методы `step`, `navigate`, `init_agent`, `apply_all_updates`, `compute_total_deviation`, `compute_deviation_details`, `check_edge_conditions`, `build_candidates`, `select_and_apply`, `compute_sem`, `compute_seth`, `fetch_graph_topology`, `as_table`, атрибут `last_activations`; в `seed_scenario.py` — `NODES`, `EDGES`, `BASE_AGENT`, `load_scenario`. Расширять — можно, переименовывать без причины — нет.
 - **Не тащить `streamlit`/`pyvis`/`pandas` в три ядровых модуля.** Эти зависимости разрешены ТОЛЬКО в `app.py`. Любая новая внешняя зависимость для ядровых модулей — через обсуждение.
 - **Не использовать `dict(BASE_AGENT)`** для копирования профиля — нужен `copy.deepcopy` (значения — списки).
