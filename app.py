@@ -179,7 +179,10 @@ def _step_to_dict(s: StepResult) -> Dict[str, Any]:
              'em_dev': c['em_dev'], 'eth_dev': c['eth_dev'],
              'admissible': c.get('admissible', True),
              'failed_conditions': c.get('failed_conditions', []),
-             'barrier': c.get('barrier')}
+             'barrier': c.get('barrier'),
+              'min_condition_possibility': c.get('min_condition_possibility'),
+              'min_condition_necessity': c.get('min_condition_necessity'),
+              'condition_details': c.get('condition_details', [])}
             for c in s.candidates
         ],
     }
@@ -538,12 +541,28 @@ def _render_step_panel(step: StepResult):
         [{'ребро': c['edge_id'], 'в узел': c['next_id'],
           'ΣΔE': c['total_dev'], 'эмоции': c['em_dev'], 'этика': c['eth_dev'],
           'β': c.get('barrier'),
+          'min Π': round(c.get('min_condition_possibility', 1.0), 4),
+          'min N': round(c.get('min_condition_necessity', 1.0), 4),
           'допустимо': '✓' if c.get('admissible', True) else '✗',
           'выбрано': c['edge_id'] == step.edge_id}
          for c in step.candidates]
     ).sort_values("ΣΔE")
     st.markdown("**Рёбра-кандидаты**")
     st.dataframe(cand_df, hide_index=True, use_container_width=True)
+
+    conditions = [
+        {'ребро': c['edge_id'], 'условие': d['condition'],
+         'состояние': str(d['agent_tri']), 'ограничение': str(d['required_tri']),
+         'Π': round(d['possibility'], 4), 'N': round(d['necessity'], 4),
+         'порог Π': d['min_possibility'], 'порог N': d['min_necessity'],
+         'выполнено': '✓' if d['passed'] else '✗'}
+        for c in step.candidates for d in c.get('condition_details', [])
+    ]
+    if conditions:
+        with st.expander("M2: возможность и необходимость условий"):
+            st.caption("min Π и min N — минимумы по отдельным условиям, не совместные вероятности. "
+                       "По умолчанию Π ≥ 0.5, N ≥ 0.0; пороги задаются на ребре.")
+            st.dataframe(pd.DataFrame(conditions), hide_index=True, width='stretch')
 
     failed = [(c['edge_id'], f)
               for c in step.candidates
@@ -641,7 +660,7 @@ def main():
     st.caption("Агент — ИИ-помощник кредитного аналитика. TSK-вывод над "
                "эмоциональной и этической моделями. Граф состояний хранится "
                "в Neo4j; действие выбирается по объединённому режиму: "
-               "все неравенства условий И Sem + Seth > β, затем минимальная ΣΔE.")
+               "пороги возможности и необходимости условий И Sem + Seth > β, затем минимальная ΣΔE.")
 
     # ── Сайдбар ────────────────────────────────────────────────────
     uri, user, password = _sidebar_connection()

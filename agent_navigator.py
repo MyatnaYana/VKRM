@@ -17,6 +17,7 @@ from neo4j import GraphDatabase
 
 from emotional_model import EmotionalModel, get_peak, make_tri
 from ethical_model import EthicalModel
+from fuzzy_core import fuzzy_compare
 
 
 # ──────────────────────────────────────────────────────────────────────
@@ -61,6 +62,8 @@ class AgentNavigator:
 
     # Барьер активации по умолчанию для рёбер без свойства 'barrier'
     DEFAULT_BARRIER: float = 1.0
+    DEFAULT_MIN_POSSIBILITY: float = 0.5
+    DEFAULT_MIN_NECESSITY: float = 0.0
 
     def __init__(self, uri: Optional[str] = None, user: Optional[str] = None,
                  password: Optional[str] = None):
@@ -148,39 +151,56 @@ class AgentNavigator:
 
     # ── Проверка условий перехода (неравенства ≤ / ≥) ──────────────
 
-    def check_edge_conditions(self, edge_props: dict) -> Tuple[bool, List[str]]:
+    def evaluate_edge_conditions(self, edge_props: dict) -> List[dict]:
+        """Оценка каждого условия по полным нечётким числам (M2).
+
+        Пороги min_possibility и min_necessity задаются на ребре.
+        По умолчанию Pi >= 0.5, N >= 0.0. Нулевой порог N означает,
+        что необходимость диагностическая, а не обязательная.
         """
-        Проверить выполнение ВСЕХ условий перехода ребра.
-
-        Условия задаются свойствами `cond_em_<имя>_le|_ge` и
-        `cond_eth_<имя>_le|_ge`: суффикс `_le` требует, чтобы пик
-        характеристики агента был ≤ пика ограничения, `_ge` — ≥.
-
-        Согласно теоретическому описанию, агент сначала отбирает рёбра,
-        для которых выполняются все неравенства, и лишь среди них
-        минимизирует сумму отклонений ΣΔE.
-
-        Возвращает (все_условия_выполнены, список_нарушенных_условий),
-        где нарушенные условия описаны строками вида
-        'fear: 0.45 > 0.3 (≤)'.
-        """
-        failed: List[str] = []
-        eps = 1e-9
+        min_pi = float(edge_props.get('min_possibility', self.DEFAULT_MIN_POSSIBILITY))
+        min_n = float(edge_props.get('min_necessity', self.DEFAULT_MIN_NECESSITY))
+        if not (0.0 < min_pi <= 1.0 and 0.0 <= min_n <= 1.0):
+            raise ValueError("Require 0 < min_possibility <= 1 and 0 <= min_necessity <= 1")
+        details = []
         for key, value in edge_props.items():
-            if key.startswith('cond_em_') and (key.endswith('_le') or key.endswith('_ge')):
+            if not key.endswith(('_le', '_ge')):
+                continue
+            if key.startswith('cond_em_'):
                 name = key[8:-3]
-                agent_peak = self.emotional_model.get_peak(name)
-            elif key.startswith('cond_eth_') and (key.endswith('_le') or key.endswith('_ge')):
+                state = self.emotional_model.state
+            elif key.startswith('cond_eth_'):
                 name = key[9:-3]
-                agent_peak = self.ethical_model.get_peak(name)
+                state = self.ethical_model.state
             else:
                 continue
-            req_peak = get_peak(value)
-            if key.endswith('_le') and agent_peak > req_peak + eps:
-                failed.append(f"{name}: {agent_peak:.3f} > {req_peak:.3f} (≤)")
-            elif key.endswith('_ge') and agent_peak < req_peak - eps:
-                failed.append(f"{name}: {agent_peak:.3f} < {req_peak:.3f} (≥)")
-        return (len(failed) == 0, failed)
+            agent_tri = state.get(name, [0.0, 0.0, 0.0])
+            pi, necessity = fuzzy_compare(agent_tri, value, key[-2:])
+            passed = pi > 0.0 and pi >= min_pi - 1e-12 and necessity >= min_n - 1e-12
+            details.append({
+                'condition': key,
+                'agent_tri': list(agent_tri),
+                'required_tri': list(value) if isinstance(value, (list, tuple)) else [value] * 3,
+                'possibility': pi,
+                'necessity': necessity,
+                'min_possibility': min_pi,
+                'min_necessity': min_n,
+                'passed': passed,
+            })
+        return details
+
+    @staticmethod
+    def _failed_conditions(details: List[dict]) -> List[str]:
+        return [
+            f"{d['condition']}: Π={d['possibility']:.4f} (порог {d['min_possibility']:.4f}), "
+            f"N={d['necessity']:.4f} (порог {d['min_necessity']:.4f})"
+            for d in details if not d['passed']
+        ]
+
+    def check_edge_conditions(self, edge_props: dict) -> Tuple[bool, List[str]]:
+        """Совместимость со старым API: все условия должны пройти пороги M2."""
+        failed = self._failed_conditions(self.evaluate_edge_conditions(edge_props))
+        return not failed, failed
 
     # ── Применение обновлений ──────────────────────────────────────
 
@@ -245,7 +265,9 @@ class AgentNavigator:
             edge_id, next_id, edge_props = item[0], item[1], item[2]
             next_props = item[3] if len(item) > 3 else {}
             total_dev, em_dev, eth_dev = self.compute_total_deviation(edge_props)
-            admissible, failed = self.check_edge_conditions(edge_props)
+            condition_details = self.evaluate_edge_conditions(edge_props)
+            failed = self._failed_conditions(condition_details)
+            admissible = not failed
             candidates.append({
                 'edge_id': edge_id,
                 'next_id': next_id,
@@ -254,6 +276,9 @@ class AgentNavigator:
                 'eth_dev': eth_dev,
                 'admissible': admissible,
                 'failed_conditions': failed,
+                'condition_details': condition_details,
+                'min_condition_possibility': min((d['possibility'] for d in condition_details), default=1.0),
+                'min_condition_necessity': min((d['necessity'] for d in condition_details), default=1.0),
                 'barrier': float(edge_props.get('barrier', self.DEFAULT_BARRIER)),
                 'props': edge_props,
                 'next_props': next_props,
@@ -286,6 +311,10 @@ class AgentNavigator:
                       f"ΣΔE = {c['total_dev']} "
                       f"(эмоции: {c['em_dev']}, этика: {c['eth_dev']}), "
                       f"β = {c['barrier']} [{status}]")
+                for d in c.get('condition_details', []):
+                    status = '✓' if d['passed'] else '✗'
+                    print(f"    {d['condition']}: Π={d['possibility']:.4f}, "
+                          f"N={d['necessity']:.4f} [{status}]")
                 for cond in c['failed_conditions']:
                     print(f"    нарушено: {cond}")
                 details = self.compute_deviation_details(c['props'])
