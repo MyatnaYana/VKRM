@@ -28,6 +28,22 @@ requirements.txt      — зависимости приложения (neo4j, st
 
 Цель работы — **улучшение** этих модулей: рефакторинг, добавление функций, расширение TSK-правил, оптимизация, повышение читаемости/надёжности, типизация, документация, тесты для них.
 
+## Экспериментальная ветка M1
+
+M1 изолирует влияние формы нечётких входов на активацию TSK-правил.
+`fuzzy_core.py` содержит аналитическую max-min совместимость двух нормальных
+треугольных нечётких чисел: `sup_x min(mu_state(x), mu_term(x))`.
+В обеих подсистемах активация правила — минимум этих совместимостей по
+антецедентам; консеквенты, нормализация весов, приоритеты, сдвиг тройки,
+проверка условий рёбер и барьеры пока остаются такими же, как в master.
+Ширина входа теперь влияет на совместимость с термом, но не гарантирует
+изменения выхода (например, при одном активном правиле его вес сокращается).
+Max-min — мера возможности, не необходимости и не вероятности.
+Новые файлы `fuzzy_core.py`, `test_fuzzy_m1.py` входят в область работы M1.
+Тесты M1: `python -m unittest -v test_fuzzy_m1`; сценарные тесты:
+`python test_scenario.py`. Изменение активаций может изменить траектории,
+поэтому старые ожидаемые пути нельзя считать подтверждёнными без прогона.
+
 ## Обзор моделей
 
 Интеллектуальный агент перемещается по сценарной сети — графу состояний/переходов в **Neo4j**. Выбор действия — объединённый подход (`combined`, единственный реализованный; параметр `mode` в `step()`/`navigate()` сохранён для совместимости):
@@ -74,7 +90,7 @@ streamlit run app.py
   - `set_values(values)` — заполнить состояние из словаря с префиксом `emotion_`.
   - `get_peak(name)`, `get_all()`, `get_nonzero()`.
   - `as_table() -> List[Tuple[name, a, b, c, peak]]` — табличное представление для UI.
-  - `_compute_rule_activation(rule)` = `min(μ_term(peak))`.
+  - `_compute_rule_activation(rule)` = минимум `triangular_overlap(state_tri, term_tri)` по антецедентам.
   - `_compute_rule_output(rule, name)` = `p0 + p1 * current_peak`.
   - `apply_tsk_rules(verbose)` — взвешенное среднее → сдвиг `Tri` на дельту. Дополнительно заполняет атрибут `last_activations: List[Tuple[rule_id, w, description]]` для внешних UI.
   - `apply_edge_updates(edge_props)` — `update_em_<emotion>` → `shift_tri`.
@@ -129,7 +145,7 @@ medium = (0.2, 0.5, 0.8)
 high   = (0.6, 1.0, 1.0)
 ```
 
-Активация правила `w = min(μ_term(peak))`, следствие `y = p0 + p1 * current_peak`, выход — взвешенное среднее по правилам, затем сдвиг всей тройки `Tri` на полученную дельту.
+Активация правила `w = min_j sup_x min(μ_state_j(x), μ_term_j(x))`, следствие `y = p0 + p1 * current_peak`, выход — взвешенное среднее по правилам, затем сдвиг всей тройки `Tri` на полученную дельту.
 
 ### `app.py` — Streamlit-приложение
 
@@ -158,7 +174,7 @@ high   = (0.6, 1.0, 1.0)
 
 ## Что НЕ делать
 
-- **Не трогать ничего вне семи файлов** (`agent_navigator.py`, `emotional_model.py`, `ethical_model.py`, `app.py`, `seed_scenario.py`, `test_scenario.py`, `requirements.txt`). `main.py`, `Lab_work/`, `Extra/`, `Everything/`, `Previos/`, `lib/`, `venv/`, любые CSV/`.dot`/PNG/`.docx` — вне области работы.
+- **Не трогать ничего вне семи файлов и двух файлов M1 (`fuzzy_core.py`, `test_fuzzy_m1.py`)** (`agent_navigator.py`, `emotional_model.py`, `ethical_model.py`, `app.py`, `seed_scenario.py`, `test_scenario.py`, `requirements.txt`). `main.py`, `Lab_work/`, `Extra/`, `Everything/`, `Previos/`, `lib/`, `venv/`, любые CSV/`.dot`/PNG/`.docx` — вне области работы.
 - **Не ломать публичные имена**, на которые могут опираться внешние скрипты и `app.py`: `AgentNavigator`, `EmotionalModel`, `EthicalModel`, `StepResult`, `make_tri`, `shift_tri`, `get_peak`, `tri_membership`, `format_tri`, `ZERO_TRI`, `ALL_EMOTIONS`, `ALL_ETHICS`, `POSITIVE_EMOTIONS`, `NEGATIVE_EMOTIONS`, `EMOTION_TSK_RULES`, `ETHIC_TSK_RULES`, `EMOTION_TERMS`, `ETHIC_TERMS`, методы `step`, `navigate`, `init_agent`, `apply_all_updates`, `compute_total_deviation`, `compute_deviation_details`, `check_edge_conditions`, `build_candidates`, `select_and_apply`, `compute_sem`, `compute_seth`, `fetch_graph_topology`, `as_table`, атрибут `last_activations`; в `seed_scenario.py` — `NODES`, `EDGES`, `BASE_AGENT`, `load_scenario`. Расширять — можно, переименовывать без причины — нет.
 - **Не тащить `streamlit`/`pyvis`/`pandas` в три ядровых модуля.** Эти зависимости разрешены ТОЛЬКО в `app.py`. Любая новая внешняя зависимость для ядровых модулей — через обсуждение.
 - **Не использовать `dict(BASE_AGENT)`** для копирования профиля — нужен `copy.deepcopy` (значения — списки).

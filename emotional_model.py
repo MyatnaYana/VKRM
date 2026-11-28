@@ -10,6 +10,8 @@
 
 from typing import Dict, List, Tuple
 
+from fuzzy_core import triangular_overlap
+
 
 # ──────────────────────────────────────────────────────────────────────
 #  Треугольная функция принадлежности
@@ -234,12 +236,12 @@ class EmotionalModel:
     # ── TSK-вывод ──────────────────────────────────────────────────
 
     def _compute_rule_activation(self, rule: dict) -> float:
-        """w_i = min(μ_term(peak_value)) для всех условий правила."""
+        """w_i = min(max_z min(μ_state(z), μ_term(z))) по антецедентам."""
         activations = []
         for emotion_name, term_name in rule['conditions'].items():
-            peak = self.get_peak(emotion_name)
+            state_tri = self.state.get(emotion_name, ZERO_TRI)
             term_params = EMOTION_TERMS[term_name]
-            mu = tri_membership(peak, *term_params)
+            mu = triangular_overlap(state_tri, term_params)
             activations.append(mu)
         return min(activations) if activations else 0.0
 

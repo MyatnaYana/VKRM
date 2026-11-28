@@ -8,6 +8,7 @@
 """
 
 from typing import Dict, List, Tuple
+from fuzzy_core import triangular_overlap
 from emotional_model import (tri_membership, get_peak, make_tri, shift_tri,
                               format_tri, ZERO_TRI)
 
@@ -132,9 +133,9 @@ class EthicalModel:
     def _compute_rule_activation(self, rule: dict) -> float:
         activations = []
         for ethic_name, term_name in rule['conditions'].items():
-            peak = self.get_peak(ethic_name)
+            state_tri = self.state.get(ethic_name, ZERO_TRI)
             term_params = ETHIC_TERMS[term_name]
-            mu = tri_membership(peak, *term_params)
+            mu = triangular_overlap(state_tri, term_params)
             activations.append(mu)
         return min(activations) if activations else 0.0
 
