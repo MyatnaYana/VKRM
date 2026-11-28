@@ -10,7 +10,8 @@
 from typing import Dict, List, Tuple
 from fuzzy_core import triangular_overlap
 from emotional_model import (tri_membership, get_peak, make_tri, shift_tri,
-                              format_tri, ZERO_TRI)
+                              format_tri, ZERO_TRI, DEFAULT_TSK_LAMBDA,
+                              validate_tsk_lambda)
 
 
 # ──────────────────────────────────────────────────────────────────────
@@ -89,7 +90,8 @@ class EthicalModel:
     Применяет TSK-правила с учётом иерархии норм.
     """
 
-    def __init__(self):
+    def __init__(self, *, tsk_lambda: float = DEFAULT_TSK_LAMBDA):
+        self._tsk_lambda = validate_tsk_lambda(tsk_lambda)
         self.state: Dict[str, List[float]] = {e: list(ZERO_TRI) for e in ALL_ETHICS}
         self.rules = ETHIC_TSK_RULES
         # Список (rule_id, w, description, priority) — заполняется на каждом
@@ -145,10 +147,10 @@ class EthicalModel:
         return p0 + p1 * current
 
     def apply_tsk_rules(self, verbose: bool = False) -> Dict[str, float]:
-        """Применить TSK-правила с иерархией. Сдвигает Tri(a,b,c)."""
+        """Сдвинуть Tri по TSK с иерархией и вернуть дельты до ограничения."""
         rules_by_priority = sorted(self.rules, key=lambda r: r.get('priority', 3))
 
-        weighted_outputs: Dict[str, float] = {}
+        weighted_shifts: Dict[str, float] = {}
         weight_sums: Dict[str, float] = {}
         rule_log = []
         self.last_activations = []
@@ -165,12 +167,12 @@ class EthicalModel:
                 rule_log.append(
                     f"  {rule['id']} [{priority_label}]: w={w:.4f} — {rule['description']}")
             for ethic_name in rule['consequents']:
-                y = self._compute_rule_output(rule, ethic_name)
+                shift = self._compute_rule_output(rule, ethic_name) - self.get_peak(ethic_name)
                 priority_weight = {1: 2.0, 2: 1.5, 3: 1.0}.get(
                     rule.get('priority', 3), 1.0)
                 effective_w = w * priority_weight
-                weighted_outputs[ethic_name] = (
-                    weighted_outputs.get(ethic_name, 0.0) + effective_w * y)
+                weighted_shifts[ethic_name] = (
+                    weighted_shifts.get(ethic_name, 0.0) + effective_w * shift)
                 weight_sums[ethic_name] = (
                     weight_sums.get(ethic_name, 0.0) + effective_w)
 
@@ -180,11 +182,10 @@ class EthicalModel:
                 print(line)
 
         all_deltas = {}
-        for ethic_name in weighted_outputs:
+        for ethic_name in weighted_shifts:
             if weight_sums[ethic_name] > 1e-6:
-                new_peak = weighted_outputs[ethic_name] / weight_sums[ethic_name]
-                old_peak = self.get_peak(ethic_name)
-                delta = new_peak - old_peak
+                # Фоновое правило сохраняет пик: его вклад в числитель Δ равен 0.
+                delta = weighted_shifts[ethic_name] / (self._tsk_lambda + weight_sums[ethic_name])
                 all_deltas[ethic_name] = round(delta, 4)
                 self.state[ethic_name] = shift_tri(self.state[ethic_name], delta)
 

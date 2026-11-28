@@ -69,6 +69,37 @@ UI и JSON-экспорт показывают эти данные. Новый �
 Старые сценарные тесты сохраняются как контрольные, но траектории
 могут измениться; не считать их подтверждёнными до запуска.
 
+## Экспериментальная ветка M3
+
+Для каждой характеристики с активными правилами фоновое правило сохраняет
+текущий пик `b` с весом `λ₀`. Новый пик до ограничения на [0, 1]:
+
+```text
+b' = (λ₀ b + Σ wᵢ fᵢ(b)) / (λ₀ + Σ wᵢ)
+Δ  = Σ wᵢ (fᵢ(b) − b) / (λ₀ + Σ wᵢ)
+```
+
+В этической модели `wᵢ` здесь означает эффективный вес (активация × вес
+приоритета). Фоновое правило не входит в журнал активаций. Пороги обработки
+весов M2 сохранены. Если ни одно правило не прошло фильтр, состояние
+сохраняется и словарь дельт пуст.
+
+Экспериментальное значение `λ₀ = 0.5` задаётся по умолчанию. Передайте
+`AgentNavigator(tsk_lambda=0.8)` для настройки обеих моделей или параметр
+`tsk_lambda` соответствующему конструктору при работе с отдельной моделью.
+Допустимы конечные положительные числа. Streamlit использует значение
+по умолчанию.
+
+Тройка сдвигается на расчётную дельту и покомпонентно ограничивается
+отрезком [0, 1]. Как и в M2, возвращаемые дельты и поля
+`StepResult.em_deltas` / `eth_deltas` содержат расчётный сдвиг до ограничения,
+округлённый до четырёх знаков. Фактическое изменение пика равно разности
+его значений после и до сдвига. Правила активации и проверки условий
+рёбер, барьеры, ранжирование и данные сценария наследуются из M2.
+
+Проверки: `python -m unittest -v test_fuzzy_m1 test_fuzzy_m2 test_tsk_m3`
+и `python test_scenario.py`.
+
 ## Обзор моделей
 
 Интеллектуальный агент перемещается по сценарной сети — графу состояний/переходов в **Neo4j**. Выбор действия — объединённый подход (`combined`, единственный реализованный; параметр `mode` в `step()`/`navigate()` сохранён для совместимости):
@@ -117,7 +148,7 @@ streamlit run app.py
   - `as_table() -> List[Tuple[name, a, b, c, peak]]` — табличное представление для UI.
   - `_compute_rule_activation(rule)` = минимум `triangular_overlap(state_tri, term_tri)` по антецедентам.
   - `_compute_rule_output(rule, name)` = `p0 + p1 * current_peak`.
-  - `apply_tsk_rules(verbose)` — взвешенное среднее → сдвиг `Tri` на дельту. Дополнительно заполняет атрибут `last_activations: List[Tuple[rule_id, w, description]]` для внешних UI.
+  - `apply_tsk_rules(verbose)` — взвешенное среднее с фоновым правилом → сдвиг `Tri` на дельту. Дополнительно заполняет атрибут `last_activations: List[Tuple[rule_id, w, description]]` для внешних UI.
   - `apply_edge_updates(edge_props)` — `update_em_<emotion>` → `shift_tri`.
   - `compute_deviation(edge_props)` — `Σ |req_peak − agent_peak|` по `cond_em_*_le|_ge`.
 
@@ -133,7 +164,7 @@ streamlit run app.py
 
 ### `agent_navigator.py`
 
-Класс `AgentNavigator(uri=None, user=None, password=None)` хранит `driver`, `EmotionalModel`, `EthicalModel`, `path`. При `uri=None` навигатор создаётся без подключения к Neo4j — это используется в офлайн-тестах (`test_scenario.py`), где рёбра подаются вручную через `build_candidates` + `select_and_apply`.
+Класс `AgentNavigator(uri=None, user=None, password=None, *, tsk_lambda=0.5)` хранит `driver`, `EmotionalModel`, `EthicalModel`, `path`. При `uri=None` навигатор создаётся без подключения к Neo4j — это используется в офлайн-тестах (`test_scenario.py`), где рёбра подаются вручную через `build_candidates` + `select_and_apply`.
 
 Поток одного шага — метод `step(current_id, verbose=False, mode='combined') -> StepResult | None`:
 
@@ -170,7 +201,7 @@ medium = (0.2, 0.5, 0.8)
 high   = (0.6, 1.0, 1.0)
 ```
 
-Активация правила `w = min_j sup_x min(μ_state_j(x), μ_term_j(x))`, следствие `y = p0 + p1 * current_peak`, выход — взвешенное среднее по правилам, затем сдвиг всей тройки `Tri` на полученную дельту.
+Активация правила `w = min_j sup_x min(μ_state_j(x), μ_term_j(x))`, следствие `y = p0 + p1 * current_peak`, выход — взвешенное среднее по правилам с учётом фонового правила, затем сдвиг всей тройки `Tri` на полученную дельту.
 
 ### `app.py` — Streamlit-приложение
 
@@ -199,7 +230,7 @@ high   = (0.6, 1.0, 1.0)
 
 ## Что НЕ делать
 
-- **Не трогать ничего вне семи файлов и двух файлов M1 (`fuzzy_core.py`, `test_fuzzy_m1.py`)** (`agent_navigator.py`, `emotional_model.py`, `ethical_model.py`, `app.py`, `seed_scenario.py`, `test_scenario.py`, `requirements.txt`). `main.py`, `Lab_work/`, `Extra/`, `Everything/`, `Previos/`, `lib/`, `venv/`, любые CSV/`.dot`/PNG/`.docx` — вне области работы.
+- **Не трогать ничего вне семи файлов и экспериментальных файлов (`fuzzy_core.py`, `test_fuzzy_m1.py`, `test_fuzzy_m2.py`, `test_tsk_m3.py`)** (`agent_navigator.py`, `emotional_model.py`, `ethical_model.py`, `app.py`, `seed_scenario.py`, `test_scenario.py`, `requirements.txt`). `main.py`, `Lab_work/`, `Extra/`, `Everything/`, `Previos/`, `lib/`, `venv/`, любые CSV/`.dot`/PNG/`.docx` — вне области работы.
 - **Не ломать публичные имена**, на которые могут опираться внешние скрипты и `app.py`: `AgentNavigator`, `EmotionalModel`, `EthicalModel`, `StepResult`, `make_tri`, `shift_tri`, `get_peak`, `tri_membership`, `format_tri`, `ZERO_TRI`, `ALL_EMOTIONS`, `ALL_ETHICS`, `POSITIVE_EMOTIONS`, `NEGATIVE_EMOTIONS`, `EMOTION_TSK_RULES`, `ETHIC_TSK_RULES`, `EMOTION_TERMS`, `ETHIC_TERMS`, методы `step`, `navigate`, `init_agent`, `apply_all_updates`, `compute_total_deviation`, `compute_deviation_details`, `check_edge_conditions`, `build_candidates`, `select_and_apply`, `compute_sem`, `compute_seth`, `fetch_graph_topology`, `as_table`, атрибут `last_activations`; в `seed_scenario.py` — `NODES`, `EDGES`, `BASE_AGENT`, `load_scenario`. Расширять — можно, переименовывать без причины — нет.
 - **Не тащить `streamlit`/`pyvis`/`pandas` в три ядровых модуля.** Эти зависимости разрешены ТОЛЬКО в `app.py`. Любая новая внешняя зависимость для ядровых модулей — через обсуждение.
 - **Не использовать `dict(BASE_AGENT)`** для копирования профиля — нужен `copy.deepcopy` (значения — списки).

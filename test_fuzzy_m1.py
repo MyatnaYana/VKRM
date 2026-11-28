@@ -65,10 +65,13 @@ class TestNonSingletonTSK(unittest.TestCase):
         wide = run([.2, .5, .8])
         self.assertAlmostEqual(narrow[0], 0.)
         self.assertAlmostEqual(wide[0], 2 / 7)
-        self.assertAlmostEqual(narrow[1], .1, places=4)
-        self.assertAlmostEqual(wide[1], .1 * (1 - 2 / 7) / (1 + 2 / 7), places=4)
-        self.assertAlmostEqual(narrow[2], .6)
-        self.assertAlmostEqual(wide[2], .5 + .1 * (1 - 2 / 7) / (1 + 2 / 7))
+        # M3 добавляет вес фонового правила 0.5 в знаменатель.
+        narrow_delta = .1 / (1 + .5)
+        wide_delta = .1 * (1 - 2 / 7) / (1 + 2 / 7 + .5)
+        self.assertEqual(narrow[1], round(narrow_delta, 4))
+        self.assertEqual(wide[1], round(wide_delta, 4))
+        self.assertAlmostEqual(narrow[2], .5 + narrow_delta)
+        self.assertAlmostEqual(wide[2], .5 + wide_delta)
         self.assertNotEqual(narrow[2], wide[2])
 
     def test_emotional_model_uses_full_tri(self):

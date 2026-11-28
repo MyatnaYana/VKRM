@@ -15,7 +15,7 @@ from dataclasses import dataclass, field
 from typing import Any, Dict, List, Optional, Tuple
 from neo4j import GraphDatabase
 
-from emotional_model import EmotionalModel, get_peak, make_tri
+from emotional_model import DEFAULT_TSK_LAMBDA, EmotionalModel, get_peak, make_tri
 from ethical_model import EthicalModel
 from fuzzy_core import fuzzy_compare
 
@@ -66,13 +66,14 @@ class AgentNavigator:
     DEFAULT_MIN_NECESSITY: float = 0.0
 
     def __init__(self, uri: Optional[str] = None, user: Optional[str] = None,
-                 password: Optional[str] = None):
+                 password: Optional[str] = None, *,
+                 tsk_lambda: float = DEFAULT_TSK_LAMBDA):
+        self.emotional_model = EmotionalModel(tsk_lambda=tsk_lambda)
+        self.ethical_model = EthicalModel(tsk_lambda=tsk_lambda)
         # uri=None позволяет создать навигатор без подключения к Neo4j —
         # это используется в офлайн-тестах, где рёбра подаются вручную.
         self.driver = (GraphDatabase.driver(uri, auth=(user, password))
                        if uri else None)
-        self.emotional_model = EmotionalModel()
-        self.ethical_model = EthicalModel()
         self.path: List[Tuple] = []
 
     def close(self):
@@ -97,8 +98,6 @@ class AgentNavigator:
                 ...
             })
         """
-        self.emotional_model = EmotionalModel()
-        self.ethical_model = EthicalModel()
         self.path = []
 
         emotion_count = 0

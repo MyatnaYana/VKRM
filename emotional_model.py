@@ -8,9 +8,21 @@
 эмоциональное состояние агента.
 """
 
+from sys import float_info
 from typing import Dict, List, Tuple
 
 from fuzzy_core import triangular_overlap
+
+
+DEFAULT_TSK_LAMBDA = 0.5
+
+
+def validate_tsk_lambda(value: float) -> float:
+    """Проверить вес фонового правила TSK."""
+    if (isinstance(value, bool) or not isinstance(value, (int, float))
+            or not 0 < value <= float_info.max):
+        raise ValueError("tsk_lambda должен быть конечным положительным числом")
+    return float(value)
 
 
 # ──────────────────────────────────────────────────────────────────────
@@ -192,7 +204,8 @@ class EmotionalModel:
     Применяет TSK-правила для обновления эмоций после каждого перехода.
     """
 
-    def __init__(self):
+    def __init__(self, *, tsk_lambda: float = DEFAULT_TSK_LAMBDA):
+        self._tsk_lambda = validate_tsk_lambda(tsk_lambda)
         self.state: Dict[str, List[float]] = {e: list(ZERO_TRI) for e in ALL_EMOTIONS}
         self.rules = EMOTION_TSK_RULES
         # Список (rule_id, w, description) — заполняется на каждом apply_tsk_rules.
@@ -255,9 +268,9 @@ class EmotionalModel:
         """
         Применить все TSK-правила и обновить эмоциональное состояние.
         Сдвигает всю тройку Tri(a, b, c) на вычисленную дельту.
-        Возвращает словарь изменений (deltas по пиковым значениям).
+        Возвращает расчётные дельты пиков до ограничения на [0, 1].
         """
-        weighted_outputs: Dict[str, float] = {}
+        weighted_shifts: Dict[str, float] = {}
         weight_sums: Dict[str, float] = {}
         rule_log = []
         self.last_activations = []
@@ -270,8 +283,9 @@ class EmotionalModel:
             if verbose:
                 rule_log.append(f"  {rule['id']}: w={w:.4f} — {rule['description']}")
             for emotion_name in rule['consequents']:
-                y = self._compute_rule_output(rule, emotion_name)
-                weighted_outputs[emotion_name] = weighted_outputs.get(emotion_name, 0.0) + w * y
+                shift = self._compute_rule_output(rule, emotion_name) - self.get_peak(emotion_name)
+                weighted_shifts[emotion_name] = (
+                    weighted_shifts.get(emotion_name, 0.0) + w * shift)
                 weight_sums[emotion_name] = weight_sums.get(emotion_name, 0.0) + w
 
         if verbose and rule_log:
@@ -280,11 +294,10 @@ class EmotionalModel:
                 print(line)
 
         deltas = {}
-        for emotion_name in weighted_outputs:
+        for emotion_name in weighted_shifts:
             if weight_sums[emotion_name] > 1e-6:
-                new_peak = weighted_outputs[emotion_name] / weight_sums[emotion_name]
-                old_peak = self.get_peak(emotion_name)
-                delta = new_peak - old_peak
+                # Фоновое правило сохраняет пик: его вклад в числитель Δ равен 0.
+                delta = weighted_shifts[emotion_name] / (self._tsk_lambda + weight_sums[emotion_name])
                 deltas[emotion_name] = round(delta, 4)
                 self.state[emotion_name] = shift_tri(self.state[emotion_name], delta)
 
