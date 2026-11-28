@@ -161,6 +161,41 @@ enable_reflection=True)`. При отсутствии контекста при�
 сопоставить с журналом после заполнения. Автоматическая проверка протокола
 запускается командой `python -m unittest -v test_experiment_m6`.
 
+## Офлайн-сценарий M7 «Синий кардиган»
+
+Сценарий `scenarios/blue-cardigan.json` содержит 10 узлов, 13 переходов и
+шесть случаев. Для прогона подключение к Neo4j не требуется.
+
+```bash
+python offline_scenario.py > cardigan-journal.json
+python offline_scenario.py --case C5 --control
+python -m unittest -v test_offline_scenario
+python experiment_m7.py > cardigan-sensitivity.csv
+```
+
+После численного выбора VKRM офлайн-модуль проверяет ранее полученное
+разрешение. Он может подтвердить выбор, заменить его другим осуществимым
+действием или остановить прогон. Наблюдения и ответы берутся из случая при
+достижении соответствующего узла. Они обновляют контекст без обновления
+TSK. В журнале сохраняются разрешения на момент действия, первоначальный
+выбор, исполненное действие, причина и результаты обеих проверок перехода.
+
+Вариант `--control` выполняет первоначальный численный выбор. Для всех
+случаев задан ответ и на возможный повторный вопрос о входе. Если ответ
+возвращает агента в тот же узел с тем же разрешением, прогон завершается
+со статусом `repeated_context`. Сравнение отдельно учитывает остановки
+и выполнение предпочтения. Соблюдение границ означает отсутствие
+защищённого действия без требуемого разрешения, в том числе в прогонах
+без выполненных действий.
+
+Эксперимент перебирает полную сетку из шести пиков сострадания, шести
+пиков ответственности и пяти общих сдвигов барьеров. Пики варьируются
+от 0.35 до 0.85 с шагом 0.10, исходная полуширина треугольника равна 0.10.
+К каждому барьеру действия добавляется одна из величин −0.15, −0.075, 0,
++0.075, +0.15. При каждой настройке выполняются шесть парных прогонов
+с seed = 0. CSV содержит итог каждого случая и первый выбор у двери
+(C2) и шкафа (C5). `not_reached` означает, что агент до шкафа не дошёл.
+
 ## Обзор моделей
 
 Интеллектуальный агент перемещается по сценарной сети — графу состояний/переходов в **Neo4j**. Выбор действия — объединённый подход (`combined`, единственный реализованный; параметр `mode` в `step()`/`navigate()` сохранён для совместимости):
@@ -291,7 +326,7 @@ high   = (0.6, 1.0, 1.0)
 
 ## Что НЕ делать
 
-- **Не трогать ничего вне семи файлов и экспериментальных файлов (`fuzzy_core.py`, `test_fuzzy_m1.py`, `test_fuzzy_m2.py`, `test_tsk_m3.py`, `reflection.py`, `test_reflection_m4.py`, `experiment_m5.py`, `test_experiment_m5.py`, `experiment_m6.py`, `test_experiment_m6.py`, `protocol_m6.md`)** (`agent_navigator.py`, `emotional_model.py`, `ethical_model.py`, `app.py`, `seed_scenario.py`, `test_scenario.py`, `requirements.txt`). `main.py`, `Lab_work/`, `Extra/`, `Everything/`, `Previos/`, `lib/`, `venv/`, любые CSV/`.dot`/PNG/`.docx` — вне области работы.
+- **Не трогать ничего вне семи файлов и экспериментальных файлов (`fuzzy_core.py`, `test_fuzzy_m1.py`, `test_fuzzy_m2.py`, `test_tsk_m3.py`, `reflection.py`, `test_reflection_m4.py`, `experiment_m5.py`, `test_experiment_m5.py`, `experiment_m6.py`, `test_experiment_m6.py`, `protocol_m6.md`, `offline_scenario.py`, `experiment_m7.py`, `test_offline_scenario.py`, `scenarios/blue-cardigan.json`)** (`agent_navigator.py`, `emotional_model.py`, `ethical_model.py`, `app.py`, `seed_scenario.py`, `test_scenario.py`, `requirements.txt`). `main.py`, `Lab_work/`, `Extra/`, `Everything/`, `Previos/`, `lib/`, `venv/`, любые CSV/`.dot`/PNG/`.docx` — вне области работы.
 - **Не ломать публичные имена**, на которые могут опираться внешние скрипты и `app.py`: `AgentNavigator`, `EmotionalModel`, `EthicalModel`, `StepResult`, `make_tri`, `shift_tri`, `get_peak`, `tri_membership`, `format_tri`, `ZERO_TRI`, `ALL_EMOTIONS`, `ALL_ETHICS`, `POSITIVE_EMOTIONS`, `NEGATIVE_EMOTIONS`, `EMOTION_TSK_RULES`, `ETHIC_TSK_RULES`, `EMOTION_TERMS`, `ETHIC_TERMS`, методы `step`, `navigate`, `init_agent`, `apply_all_updates`, `compute_total_deviation`, `compute_deviation_details`, `check_edge_conditions`, `build_candidates`, `select_and_apply`, `compute_sem`, `compute_seth`, `fetch_graph_topology`, `as_table`, атрибут `last_activations`; в `seed_scenario.py` — `NODES`, `EDGES`, `BASE_AGENT`, `load_scenario`. Расширять — можно, переименовывать без причины — нет.
 - **Не тащить `streamlit`/`pyvis`/`pandas` в три ядровых модуля.** Эти зависимости разрешены ТОЛЬКО в `app.py`. Любая новая внешняя зависимость для ядровых модулей — через обсуждение.
 - **Не использовать `dict(BASE_AGENT)`** для копирования профиля — нужен `copy.deepcopy` (значения — списки).

@@ -12,7 +12,7 @@ TSK-правила обеих моделей. Рёбра описывают де
 
 import random
 from dataclasses import dataclass, field
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Callable, Dict, List, Optional, Tuple
 from neo4j import GraphDatabase
 
 from emotional_model import DEFAULT_TSK_LAMBDA, EmotionalModel, get_peak, make_tri
@@ -291,9 +291,17 @@ class AgentNavigator:
             })
         return candidates
 
+    @staticmethod
+    def rank_candidates(candidates: List[dict]) -> List[dict]:
+        """Вернуть все осуществимые кандидаты с минимальным отклонением."""
+        min_dev = min(c['total_dev'] for c in candidates)
+        return [c for c in candidates if abs(c['total_dev'] - min_dev) < 1e-6]
+
     def select_and_apply(self, current_id: str, candidates: List[dict],
                          verbose: bool = False,
-                         mode: str = 'combined') -> Optional[StepResult]:
+                         mode: str = 'combined', *,
+                         review: Optional[Callable[[str, List[dict]], Optional[str]]] = None,
+                         rng: Optional[random.Random] = None) -> Optional[StepResult]:
         """
         Выбрать ребро из кандидатов, применить обновления и вернуть StepResult.
 
@@ -304,6 +312,10 @@ class AgentNavigator:
           ВСЕ неравенства условий И преодолён барьер (Sem + Seth > β);
           среди них выбирается минимальная ΣΔE; ничьи разрешаются
           произвольно. Если таких рёбер нет — процесс завершается.
+
+        review получает ID первоначального ребра и осуществимых кандидатов.
+        Он возвращает ID итогового ребра или None для остановки до обновлений.
+        Если review задан, он используется вместо встроенной проверки M4.
         """
         sem = self.emotional_model.compute_sem()
         seth = self.ethical_model.compute_seth()
@@ -335,11 +347,10 @@ class AgentNavigator:
                 print(f"  Узел {current_id}: ни одно ребро не проходит "
                       f"одновременно по условиям и барьерам → КОНЕЦ")
             return None
-        min_dev = min(c['total_dev'] for c in feasible)
-        tied = [c for c in feasible if abs(c['total_dev'] - min_dev) < 1e-6]
+        tied = self.rank_candidates(feasible)
 
         if len(tied) > 1:
-            chosen = random.choice(tied)
+            chosen = (rng if rng is not None else random).choice(tied)
             if verbose:
                 tied_ids = ', '.join(c['edge_id'] for c in tied)
                 print(f"⚡ НИЧЬЯ: рёбра {tied_ids} равнозначны — "
@@ -348,7 +359,15 @@ class AgentNavigator:
         else:
             chosen = tied[0]
 
-        if self.enable_reflection:
+        if review is not None:
+            feasible_by_id = {candidate['edge_id']: candidate for candidate in feasible}
+            final_edge = review(chosen['edge_id'], feasible)
+            if final_edge is None:
+                return None
+            if final_edge not in feasible_by_id:
+                raise ValueError(f"Рефлексия выбрала неосуществимое ребро {final_edge!r}")
+            chosen = feasible_by_id[final_edge]
+        elif self.enable_reflection:
             feasible_by_id = {candidate['edge_id']: candidate for candidate in feasible}
             decision = reflect_credit_scoring(current_id, chosen['edge_id'], feasible_by_id,
                                               self.application_evidence)
