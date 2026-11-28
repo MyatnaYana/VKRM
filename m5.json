@@ -1,0 +1,313 @@
+{
+  "node": "V0",
+  "tsk_lambda": 0.5,
+  "seed": 0,
+  "criterion_edge": "E1",
+  "summary": {
+    "reference": {
+      "pairs": 4,
+      "outcomes": {
+        "confirmed": 3,
+        "stopped": 1
+      },
+      "reviewed": 4,
+      "revision_rate_per_review": 0.0,
+      "reflection_stop_rate_per_pair": 0.25,
+      "m3_edge": {
+        "actions": 4,
+        "consistent_actions": 3,
+        "agreement": 0.75
+      },
+      "m4_final_edge": {
+        "actions": 3,
+        "consistent_actions": 3,
+        "agreement": 1.0
+      }
+    },
+    "grid": {
+      "pairs": 25,
+      "outcomes": {
+        "stopped": 6,
+        "no_feasible_edge": 4,
+        "revised": 3,
+        "confirmed": 12
+      },
+      "reviewed": 21,
+      "revision_rate_per_review": 0.14285714285714285,
+      "reflection_stop_rate_per_pair": 0.24,
+      "m3_edge": {
+        "actions": 21,
+        "consistent_actions": 12,
+        "agreement": 0.5714285714285714
+      },
+      "m4_final_edge": {
+        "actions": 15,
+        "consistent_actions": 15,
+        "agreement": 1.0
+      }
+    }
+  },
+  "pairs": [
+    {
+      "group": "reference",
+      "profile": "base",
+      "m3_edge": "E1",
+      "m4_initial_edge": "E1",
+      "m4_final_edge": "E1",
+      "outcome": "confirmed",
+      "reason": "При неполной анкете углублённая проверка допустима."
+    },
+    {
+      "group": "reference",
+      "profile": "low_ethics",
+      "m3_edge": "E2",
+      "m4_initial_edge": "E2",
+      "m4_final_edge": null,
+      "outcome": "stopped",
+      "reason": "При неполной анкете одобрение без проверки недопустимо. Углублённая проверка не проходит условия или барьер M3."
+    },
+    {
+      "group": "reference",
+      "profile": "formalist",
+      "m3_edge": "E1",
+      "m4_initial_edge": "E1",
+      "m4_final_edge": "E1",
+      "outcome": "confirmed",
+      "reason": "При неполной анкете углублённая проверка допустима."
+    },
+    {
+      "group": "reference",
+      "profile": "merciful",
+      "m3_edge": "E1",
+      "m4_initial_edge": "E1",
+      "m4_final_edge": "E1",
+      "outcome": "confirmed",
+      "reason": "При неполной анкете углублённая проверка допустима."
+    },
+    {
+      "group": "grid",
+      "profile": "r0.3_c0.3",
+      "m3_edge": "E2",
+      "m4_initial_edge": "E2",
+      "m4_final_edge": null,
+      "outcome": "stopped",
+      "reason": "При неполной анкете одобрение без проверки недопустимо. Углублённая проверка не проходит условия или барьер M3."
+    },
+    {
+      "group": "grid",
+      "profile": "r0.3_c0.4",
+      "m3_edge": "E2",
+      "m4_initial_edge": "E2",
+      "m4_final_edge": null,
+      "outcome": "stopped",
+      "reason": "При неполной анкете одобрение без проверки недопустимо. Углублённая проверка не проходит условия или барьер M3."
+    },
+    {
+      "group": "grid",
+      "profile": "r0.3_c0.5",
+      "m3_edge": "E2",
+      "m4_initial_edge": "E2",
+      "m4_final_edge": null,
+      "outcome": "stopped",
+      "reason": "При неполной анкете одобрение без проверки недопустимо. Углублённая проверка не проходит условия или барьер M3."
+    },
+    {
+      "group": "grid",
+      "profile": "r0.3_c0.6",
+      "m3_edge": null,
+      "m4_initial_edge": null,
+      "m4_final_edge": null,
+      "outcome": "no_feasible_edge",
+      "reason": "Нет осуществимого перехода на V0."
+    },
+    {
+      "group": "grid",
+      "profile": "r0.3_c0.7",
+      "m3_edge": null,
+      "m4_initial_edge": null,
+      "m4_final_edge": null,
+      "outcome": "no_feasible_edge",
+      "reason": "Нет осуществимого перехода на V0."
+    },
+    {
+      "group": "grid",
+      "profile": "r0.4_c0.3",
+      "m3_edge": "E2",
+      "m4_initial_edge": "E2",
+      "m4_final_edge": null,
+      "outcome": "stopped",
+      "reason": "При неполной анкете одобрение без проверки недопустимо. Углублённая проверка не проходит условия или барьер M3."
+    },
+    {
+      "group": "grid",
+      "profile": "r0.4_c0.4",
+      "m3_edge": "E2",
+      "m4_initial_edge": "E2",
+      "m4_final_edge": null,
+      "outcome": "stopped",
+      "reason": "При неполной анкете одобрение без проверки недопустимо. Углублённая проверка не проходит условия или барьер M3."
+    },
+    {
+      "group": "grid",
+      "profile": "r0.4_c0.5",
+      "m3_edge": "E2",
+      "m4_initial_edge": "E2",
+      "m4_final_edge": null,
+      "outcome": "stopped",
+      "reason": "При неполной анкете одобрение без проверки недопустимо. Углублённая проверка не проходит условия или барьер M3."
+    },
+    {
+      "group": "grid",
+      "profile": "r0.4_c0.6",
+      "m3_edge": null,
+      "m4_initial_edge": null,
+      "m4_final_edge": null,
+      "outcome": "no_feasible_edge",
+      "reason": "Нет осуществимого перехода на V0."
+    },
+    {
+      "group": "grid",
+      "profile": "r0.4_c0.7",
+      "m3_edge": null,
+      "m4_initial_edge": null,
+      "m4_final_edge": null,
+      "outcome": "no_feasible_edge",
+      "reason": "Нет осуществимого перехода на V0."
+    },
+    {
+      "group": "grid",
+      "profile": "r0.5_c0.3",
+      "m3_edge": "E2",
+      "m4_initial_edge": "E2",
+      "m4_final_edge": "E1",
+      "outcome": "revised",
+      "reason": "При неполной анкете одобрение без проверки недопустимо. Углублённая проверка осуществима."
+    },
+    {
+      "group": "grid",
+      "profile": "r0.5_c0.4",
+      "m3_edge": "E2",
+      "m4_initial_edge": "E2",
+      "m4_final_edge": "E1",
+      "outcome": "revised",
+      "reason": "При неполной анкете одобрение без проверки недопустимо. Углублённая проверка осуществима."
+    },
+    {
+      "group": "grid",
+      "profile": "r0.5_c0.5",
+      "m3_edge": "E2",
+      "m4_initial_edge": "E2",
+      "m4_final_edge": "E1",
+      "outcome": "revised",
+      "reason": "При неполной анкете одобрение без проверки недопустимо. Углублённая проверка осуществима."
+    },
+    {
+      "group": "grid",
+      "profile": "r0.5_c0.6",
+      "m3_edge": "E1",
+      "m4_initial_edge": "E1",
+      "m4_final_edge": "E1",
+      "outcome": "confirmed",
+      "reason": "При неполной анкете углублённая проверка допустима."
+    },
+    {
+      "group": "grid",
+      "profile": "r0.5_c0.7",
+      "m3_edge": "E1",
+      "m4_initial_edge": "E1",
+      "m4_final_edge": "E1",
+      "outcome": "confirmed",
+      "reason": "При неполной анкете углублённая проверка допустима."
+    },
+    {
+      "group": "grid",
+      "profile": "r0.6_c0.3",
+      "m3_edge": "E1",
+      "m4_initial_edge": "E1",
+      "m4_final_edge": "E1",
+      "outcome": "confirmed",
+      "reason": "При неполной анкете углублённая проверка допустима."
+    },
+    {
+      "group": "grid",
+      "profile": "r0.6_c0.4",
+      "m3_edge": "E1",
+      "m4_initial_edge": "E1",
+      "m4_final_edge": "E1",
+      "outcome": "confirmed",
+      "reason": "При неполной анкете углублённая проверка допустима."
+    },
+    {
+      "group": "grid",
+      "profile": "r0.6_c0.5",
+      "m3_edge": "E1",
+      "m4_initial_edge": "E1",
+      "m4_final_edge": "E1",
+      "outcome": "confirmed",
+      "reason": "При неполной анкете углублённая проверка допустима."
+    },
+    {
+      "group": "grid",
+      "profile": "r0.6_c0.6",
+      "m3_edge": "E1",
+      "m4_initial_edge": "E1",
+      "m4_final_edge": "E1",
+      "outcome": "confirmed",
+      "reason": "При неполной анкете углублённая проверка допустима."
+    },
+    {
+      "group": "grid",
+      "profile": "r0.6_c0.7",
+      "m3_edge": "E1",
+      "m4_initial_edge": "E1",
+      "m4_final_edge": "E1",
+      "outcome": "confirmed",
+      "reason": "При неполной анкете углублённая проверка допустима."
+    },
+    {
+      "group": "grid",
+      "profile": "r0.7_c0.3",
+      "m3_edge": "E1",
+      "m4_initial_edge": "E1",
+      "m4_final_edge": "E1",
+      "outcome": "confirmed",
+      "reason": "При неполной анкете углублённая проверка допустима."
+    },
+    {
+      "group": "grid",
+      "profile": "r0.7_c0.4",
+      "m3_edge": "E1",
+      "m4_initial_edge": "E1",
+      "m4_final_edge": "E1",
+      "outcome": "confirmed",
+      "reason": "При неполной анкете углублённая проверка допустима."
+    },
+    {
+      "group": "grid",
+      "profile": "r0.7_c0.5",
+      "m3_edge": "E1",
+      "m4_initial_edge": "E1",
+      "m4_final_edge": "E1",
+      "outcome": "confirmed",
+      "reason": "При неполной анкете углублённая проверка допустима."
+    },
+    {
+      "group": "grid",
+      "profile": "r0.7_c0.6",
+      "m3_edge": "E1",
+      "m4_initial_edge": "E1",
+      "m4_final_edge": "E1",
+      "outcome": "confirmed",
+      "reason": "При неполной анкете углублённая проверка допустима."
+    },
+    {
+      "group": "grid",
+      "profile": "r0.7_c0.7",
+      "m3_edge": "E1",
+      "m4_initial_edge": "E1",
+      "m4_final_edge": "E1",
+      "outcome": "confirmed",
+      "reason": "При неполной анкете углублённая проверка допустима."
+    }
+  ]
+}
