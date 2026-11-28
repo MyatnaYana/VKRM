@@ -18,6 +18,7 @@ from neo4j import GraphDatabase
 from emotional_model import DEFAULT_TSK_LAMBDA, EmotionalModel, get_peak, make_tri
 from ethical_model import EthicalModel
 from fuzzy_core import fuzzy_compare
+from reflection import ReflectionDecision, reflect_credit_scoring
 
 
 # ──────────────────────────────────────────────────────────────────────
@@ -67,7 +68,8 @@ class AgentNavigator:
 
     def __init__(self, uri: Optional[str] = None, user: Optional[str] = None,
                  password: Optional[str] = None, *,
-                 tsk_lambda: float = DEFAULT_TSK_LAMBDA):
+                 tsk_lambda: float = DEFAULT_TSK_LAMBDA,
+                 enable_reflection: bool = False):
         self.emotional_model = EmotionalModel(tsk_lambda=tsk_lambda)
         self.ethical_model = EthicalModel(tsk_lambda=tsk_lambda)
         # uri=None позволяет создать навигатор без подключения к Neo4j —
@@ -75,6 +77,8 @@ class AgentNavigator:
         self.driver = (GraphDatabase.driver(uri, auth=(user, password))
                        if uri else None)
         self.path: List[Tuple] = []
+        self.enable_reflection = enable_reflection
+        self.reflection_log: List[ReflectionDecision] = []
 
     def close(self):
         if self.driver is not None:
@@ -99,6 +103,7 @@ class AgentNavigator:
             })
         """
         self.path = []
+        self.reflection_log.clear()
 
         emotion_count = 0
         ethic_count = 0
@@ -340,6 +345,19 @@ class AgentNavigator:
                       f"равенства выбор осуществляется произвольно»)")
         else:
             chosen = tied[0]
+
+        if self.enable_reflection:
+            feasible_by_id = {candidate['edge_id']: candidate for candidate in feasible}
+            decision = reflect_credit_scoring(current_id, chosen['edge_id'], feasible_by_id)
+            if decision is not None:
+                self.reflection_log.append(decision)
+                if verbose:
+                    final_edge = decision.final_edge_id or 'остановка'
+                    print(f"  Рефлексия: {decision.initial_edge_id} → {final_edge}. "
+                          f"{decision.reason}")
+                if decision.final_edge_id is None:
+                    return None
+                chosen = feasible_by_id[decision.final_edge_id]
 
         if verbose:
             print(f"→ ВЫБРАНО: {chosen['edge_id']} → {chosen['next_id']} "

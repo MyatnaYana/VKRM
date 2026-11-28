@@ -31,6 +31,7 @@ from __future__ import annotations
 import copy
 import json
 import tempfile
+from dataclasses import asdict
 from datetime import datetime
 from pathlib import Path
 from typing import Any, Dict, List, Optional
@@ -137,10 +138,11 @@ def _ss_init():
             st.session_state[k] = v
 
 
-def _connect(uri: str, user: str, password: str) -> Optional[AgentNavigator]:
+def _connect(uri: str, user: str, password: str, *,
+             enable_reflection: bool = False) -> Optional[AgentNavigator]:
     """Открыть подключение к Neo4j. Возвращает None при ошибке."""
     try:
-        nav = AgentNavigator(uri, user, password)
+        nav = AgentNavigator(uri, user, password, enable_reflection=enable_reflection)
         # Пробный запрос — позволяет сразу поймать неверные креды.
         with nav.driver.session() as s:
             s.run("RETURN 1").single()
@@ -675,12 +677,16 @@ def main():
         "Подробный лог в консоль", value=False,
         help="Логи навигатора печатаются в stdout/stderr сервера Streamlit.")
 
+    enable_reflection = st.sidebar.checkbox(
+        "Рефлексия на V0 (M4)", value=False,
+        help="Настройка применяется при подключении или сбросе прогона.")
+
     col_a, col_b = st.sidebar.columns(2)
     connect_btn = col_a.button("🔌 Подключить", use_container_width=True)
     reset_btn = col_b.button("⟲ Сброс", use_container_width=True)
 
     if connect_btn:
-        nav = _connect(uri, user, password)
+        nav = _connect(uri, user, password, enable_reflection=enable_reflection)
         if nav is not None:
             # Закрываем старое подключение.
             old = st.session_state.nav
@@ -703,6 +709,7 @@ def main():
             st.rerun()
 
     if reset_btn and st.session_state.nav is not None:
+        st.session_state.nav.enable_reflection = enable_reflection
         st.session_state.nav.init_agent(profile)
         st.session_state.current_node = start_node
         st.session_state.finished = False
@@ -733,9 +740,6 @@ def main():
             _show_neo4j_error(err)
         elif s is None:
             st.session_state.finished = True
-            st.success(f"Узел {st.session_state.current_node}: переходы "
-                       f"исчерпаны (нет рёбер либо ни одно не проходит "
-                       f"по условиям/барьерам). Прогон завершён.")
         else:
             st.session_state.last_step = s
             st.session_state.history.append(_step_to_dict(s))
@@ -758,7 +762,7 @@ def main():
             st.session_state.current_node = s.to_node
 
     # ── Экспорт истории ────────────────────────────────────────────
-    if st.session_state.history:
+    if st.session_state.history or nav.reflection_log:
         ts = datetime.now().strftime("%Y%m%d_%H%M%S")
         export_payload = {
             'timestamp': ts,
@@ -771,6 +775,8 @@ def main():
             'path': [{'from': p[0], 'edge': p[1], 'to': p[2], 'total_dev': p[3]}
                      for p in nav.path],
             'history': st.session_state.history,
+            'reflection_enabled': nav.enable_reflection,
+            'reflection_log': [asdict(decision) for decision in nav.reflection_log],
         }
         ctrl_export.download_button(
             "💾 Экспорт прогона (JSON)",
@@ -784,6 +790,15 @@ def main():
     if st.session_state.finished:
         st.success("🏁 Прогон завершён.")
 
+    reflection_stopped = bool(nav.reflection_log
+                              and nav.reflection_log[-1].outcome == 'stopped')
+    if nav.reflection_log:
+        st.subheader("Рефлексивная проверка")
+        for decision in nav.reflection_log:
+            final_edge = decision.final_edge_id or 'остановка'
+            st.write(f"{decision.node_id} · {decision.initial_edge_id} → {final_edge}. "
+                     f"{decision.reason}")
+
     # ── Граф ───────────────────────────────────────────────────────
     if st.session_state.topology:
         nodes, edges = st.session_state.topology
@@ -796,7 +811,7 @@ def main():
                    "нажмите «Подключить» ещё раз после подключения.")
 
     # ── Отчёт о доверии (по завершении прогона) ────────────────────
-    if st.session_state.finished and st.session_state.current_node:
+    if st.session_state.finished and st.session_state.current_node and not reflection_stopped:
         st.markdown("---")
         _render_trust_report(nav, st.session_state.current_node)
 

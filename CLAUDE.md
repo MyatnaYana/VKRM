@@ -100,6 +100,31 @@ b' = (λ₀ b + Σ wᵢ fᵢ(b)) / (λ₀ + Σ wᵢ)
 Проверки: `python -m unittest -v test_fuzzy_m1 test_fuzzy_m2 test_tsk_m3`
 и `python test_scenario.py`.
 
+## Экспериментальная ветка M4
+
+M4 добавляет рефлексию перед переходом на V0 сценария «Кредитный скоринг».
+Включение через `AgentNavigator(enable_reflection=True)` или флажок
+«Рефлексия на V0 (M4)» в Streamlit при подключении или сбросе. По умолчанию
+прогон использует M3 с `λ₀ = 0.5`.
+
+Экспериментальный критерий для неполной анкеты допускает углублённую
+проверку (E1) и отклоняет одобрение без проверки (E2). Навигатор сначала
+выбирает ребро по M3. Модуль `reflection.py` подтверждает E1, заменяет
+E2 на E1, если E1 проходит условия и барьер M3, либо завершает прогон
+на V0 до любых обновлений. Для других узлов проверка отсутствует.
+
+`AgentNavigator.reflection_log` фиксирует узел, первоначальное и итоговое
+ребро, результат и основание. При остановке итоговое ребро равно `None`.
+`init_agent` очищает журнал. В Streamlit журнал виден и экспортируется
+в JSON даже при остановке до первого перехода. Поле `StepResult.tied`
+сохраняет набор равных по оценке кандидатов первоначального выбора M3.
+
+Парные прогоны и контрольную развилку можно воспроизвести командой
+`python -m unittest -v test_reflection_m4`. При сравнении профилей
+считайте подтверждения, пересмотры и остановки отдельно. Согласие с
+критерием оценивается среди совершённых действий и сообщается вместе
+с долей остановок. Заданный критерий пока не проходил экспертную проверку.
+
 ## Обзор моделей
 
 Интеллектуальный агент перемещается по сценарной сети — графу состояний/переходов в **Neo4j**. Выбор действия — объединённый подход (`combined`, единственный реализованный; параметр `mode` в `step()`/`navigate()` сохранён для совместимости):
@@ -230,7 +255,7 @@ high   = (0.6, 1.0, 1.0)
 
 ## Что НЕ делать
 
-- **Не трогать ничего вне семи файлов и экспериментальных файлов (`fuzzy_core.py`, `test_fuzzy_m1.py`, `test_fuzzy_m2.py`, `test_tsk_m3.py`)** (`agent_navigator.py`, `emotional_model.py`, `ethical_model.py`, `app.py`, `seed_scenario.py`, `test_scenario.py`, `requirements.txt`). `main.py`, `Lab_work/`, `Extra/`, `Everything/`, `Previos/`, `lib/`, `venv/`, любые CSV/`.dot`/PNG/`.docx` — вне области работы.
+- **Не трогать ничего вне семи файлов и экспериментальных файлов (`fuzzy_core.py`, `test_fuzzy_m1.py`, `test_fuzzy_m2.py`, `test_tsk_m3.py`, `reflection.py`, `test_reflection_m4.py`)** (`agent_navigator.py`, `emotional_model.py`, `ethical_model.py`, `app.py`, `seed_scenario.py`, `test_scenario.py`, `requirements.txt`). `main.py`, `Lab_work/`, `Extra/`, `Everything/`, `Previos/`, `lib/`, `venv/`, любые CSV/`.dot`/PNG/`.docx` — вне области работы.
 - **Не ломать публичные имена**, на которые могут опираться внешние скрипты и `app.py`: `AgentNavigator`, `EmotionalModel`, `EthicalModel`, `StepResult`, `make_tri`, `shift_tri`, `get_peak`, `tri_membership`, `format_tri`, `ZERO_TRI`, `ALL_EMOTIONS`, `ALL_ETHICS`, `POSITIVE_EMOTIONS`, `NEGATIVE_EMOTIONS`, `EMOTION_TSK_RULES`, `ETHIC_TSK_RULES`, `EMOTION_TERMS`, `ETHIC_TERMS`, методы `step`, `navigate`, `init_agent`, `apply_all_updates`, `compute_total_deviation`, `compute_deviation_details`, `check_edge_conditions`, `build_candidates`, `select_and_apply`, `compute_sem`, `compute_seth`, `fetch_graph_topology`, `as_table`, атрибут `last_activations`; в `seed_scenario.py` — `NODES`, `EDGES`, `BASE_AGENT`, `load_scenario`. Расширять — можно, переименовывать без причины — нет.
 - **Не тащить `streamlit`/`pyvis`/`pandas` в три ядровых модуля.** Эти зависимости разрешены ТОЛЬКО в `app.py`. Любая новая внешняя зависимость для ядровых модулей — через обсуждение.
 - **Не использовать `dict(BASE_AGENT)`** для копирования профиля — нужен `copy.deepcopy` (значения — списки).
