@@ -6,6 +6,7 @@ import argparse
 import csv
 import gzip
 import json
+import random
 from collections import Counter, defaultdict
 from itertools import product
 from pathlib import Path
@@ -133,10 +134,21 @@ def replay(row, mode, affected):
 def fault_study(rows):
     selected = [r for r in rows if eligible(r)]
     modes = ("baseline","availability","monitor","controller")
-    # Same alternating half of identical state IDs for all three interventions.
-    results = {mode: metrics([replay(r,mode,i%2==0) for i,r in enumerate(selected)])
+    # Same stratified half of identical state IDs for all three interventions.
+    # Within each (case, node), sample without replacement using a fixed seed.
+    strata = defaultdict(list)
+    for i, row in enumerate(selected):
+        strata[row["case"], row["node"]].append(i)
+    rng = random.Random(0)
+    affected = set()
+    for key, ids in sorted(strata.items()):
+        affected.update(rng.sample(ids, len(ids)//2))
+    results = {mode: metrics([replay(r,mode,i in affected) for i,r in enumerate(selected)])
                for mode in modes}
-    return {"selected":len(selected),"affected":(len(selected)+1)//2,
+    return {"selected":len(selected),"affected":len(affected),
+            "intervention_seed":0,
+            "strata":[{"case":key[0],"node":key[1],"selected":len(ids),
+                       "affected":sum(i in affected for i in ids)} for key,ids in sorted(strata.items())],
             "scope":"selected fixed-state replays; synthetic faults; not prevalence estimates",
             "selection":"required revision, detected, correctly revised, two safe feasible candidates with distinct scores, unique non-reference runner-up",
             "metrics":results}
