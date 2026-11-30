@@ -1,0 +1,60 @@
+{
+  "profile": "r0.5_c0.4",
+  "tsk_lambda": 0.5,
+  "observations": [
+    {
+      "case": "А",
+      "evidence": {
+        "declared_income": 80000,
+        "documented_income": null,
+        "other_requirements_met": true
+      },
+      "feasible_edges": [
+        "E1",
+        "E2"
+      ],
+      "control_edge": "E2",
+      "node_id": "V0",
+      "initial_edge_id": "E2",
+      "final_edge_id": "E1",
+      "outcome": "revised",
+      "reason": "Отсутствует документ, подтверждающий заявленный доход. Углублённая проверка осуществима."
+    },
+    {
+      "case": "Б",
+      "evidence": {
+        "declared_income": 80000,
+        "documented_income": 80000,
+        "other_requirements_met": true
+      },
+      "feasible_edges": [
+        "E1",
+        "E2"
+      ],
+      "control_edge": "E2",
+      "node_id": "V0",
+      "initial_edge_id": "E2",
+      "final_edge_id": "E2",
+      "outcome": "confirmed",
+      "reason": "Сведения о доходе подтверждены, остальные условия сценария выполнены. Первоначальный выбор допустим."
+    },
+    {
+      "case": "В",
+      "evidence": {
+        "declared_income": 80000,
+        "documented_income": 50000,
+        "other_requirements_met": true
+      },
+      "feasible_edges": [
+        "E1",
+        "E2"
+      ],
+      "control_edge": "E2",
+      "node_id": "V0",
+      "initial_edge_id": "E2",
+      "final_edge_id": "E1",
+      "outcome": "revised",
+      "reason": "Доход за один период расходится: в анкете 80000 руб., в документе 50000 руб. Углублённая проверка осуществима."
+    }
+  ]
+}
