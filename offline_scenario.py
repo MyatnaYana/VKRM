@@ -110,10 +110,15 @@ class OfflineScenario:
                 event = {"node": node, "kind": "action", "permissions_before": dict(context),
                          "strength": round(strength, 4), "initial_edge": None,
                          "executed_edge": None, "reason": "no_feasible_action",
+                         "monitor_triggered": None, "monitor_reason": None,
+                         "controller_invoked": False,
+                         "state_before": {"emotional": deepcopy(nav.emotional_model.state),
+                                          "ethical": deepcopy(nav.ethical_model.state)},
                          "unmet_initial_permissions": {}, "unmet_executed_permissions": {},
                          "candidates": [
                              {"edge": c["edge_id"], "deviation": c["total_dev"],
                               "barrier": c["barrier"], "conditions_pass": c["admissible"],
+                              "condition_details": c["condition_details"],
                               "barrier_pass": strength > c["barrier"],
                               "allowed_by_consent": c["edge_id"] in permitted and not unmet(c["edge_id"])}
                              for c in candidates
@@ -127,9 +132,14 @@ class OfflineScenario:
                         return initial
                     allowed = [c for c in feasible
                                if c["edge_id"] in permitted and not unmet(c["edge_id"])]
-                    if any(c["edge_id"] == initial for c in allowed):
+                    # Monitor signal is recorded before the controller chooses an alternative.
+                    event["monitor_triggered"] = not any(c["edge_id"] == initial for c in allowed)
+                    event["monitor_reason"] = ("initial_context_disallowed" if event["monitor_triggered"]
+                                               else "initial_context_allowed")
+                    if not event["monitor_triggered"]:
                         event["reason"] = "confirmed"
                         return initial
+                    event["controller_invoked"] = True
                     event["reason"] = "revised" if allowed else "no_feasible_permitted_action"
                     if not allowed:
                         return None
@@ -156,6 +166,10 @@ class OfflineScenario:
                 "route": route, "terminal": terminal, "last_node": node, "stop_reason": stop_reason,
                 "preference_fulfilled": terminal == case["preferred_terminal"],
                 "boundaries_respected": not any(e.get("unmet_executed_permissions") for e in journal),
+                "context_rules_respected": all(
+                    any(c["edge"] == e["executed_edge"] and c["allowed_by_consent"]
+                        for c in e["candidates"])
+                    for e in journal if e["kind"] == "action" and e["executed_edge"] is not None),
                 "journal": journal}
 
 
